@@ -1,0 +1,11 @@
+.limit-modal { display: flex; flex-direction: column; gap: 14px; }
+.limit-modal p { margin: 0; color: var(--text-dim); line-height: 1.55; }
+.limit-modal p b { color: var(--text); }
+.limit-cells { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; max-width: 360px; }
+.limit-cells i {
+  aspect-ratio: 1; display: block; background: var(--bg);
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.35), inset 3px 3px 0 rgba(255, 255, 255, 0.05);
+}
+.limit-cells i.on { background: var(--redstone); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.3), inset 3px 3px 0 rgba(255, 255, 255, 0.25); }
+.limit-pro { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: rgba(244, 183, 64, 0.08); border: 1px solid rgba(244, 183, 64, 0.25); }
+.limit-pro .muted { font-size: 14px; }

@@ -1,0 +1,79 @@
+.landing { max-width: 1240px; margin: 0 auto; padding: 0 40px; }
+
+.land-nav {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 72px; margin: 0 -40px; padding: 0 40px;
+  background: linear-gradient(var(--bg) 60%, transparent);
+}
+.land-links { display: flex; align-items: center; gap: 24px; }
+.land-links a { color: var(--text-dim); text-decoration: none; font-weight: 600; font-size: 15px; transition: color var(--dur-fast); }
+.land-links a:hover { color: var(--text); }
+
+/* Hero */
+.hero {
+  display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 24px;
+  min-height: calc(100vh - var(--titlebar-h) - 72px); padding-bottom: 40px;
+}
+.hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.hero-hello { font-size: 20px; color: var(--gold); margin: 6px 0 -8px; }
+.hero-title { font-size: clamp(38px, 4.6vw, 62px); line-height: 1.04; letter-spacing: -0.03em; }
+.hero-title .hl { color: var(--grass); text-shadow: 4px 4px 0 var(--grass-lo); }
+.hero-lead { max-width: 520px; font-size: 16.5px; margin: 0; }
+.hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
+.hero-facts { list-style: none; display: flex; gap: 36px; margin: 10px 0 0; padding: 0; }
+.hero-facts li { display: flex; flex-direction: column; }
+.hero-facts b { font-size: 24px; }
+.hero-facts span { color: var(--text-faint); font-size: 13px; }
+.hero-art { position: relative; display: flex; flex-direction: column; align-items: center; }
+.hero-art-caption { display: flex; align-items: center; gap: 8px; color: var(--text-faint); font-size: 13px; margin-top: -30px; }
+.hero-art-caption .kbd { margin-left: 8px; }
+
+.blink { width: 8px; height: 8px; background: var(--grass); animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Секции */
+.land-section { padding: 70px 0; }
+.sec-title { font-size: 34px; margin-bottom: 14px; }
+.sec-sub { margin: 0 0 32px; font-size: 16px; }
+.sec-title + .features, .sec-title + .steps { margin-top: 32px; }
+
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.feature {
+  padding: 26px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line);
+  transition: transform var(--dur) var(--ease-out), background var(--dur), box-shadow var(--dur);
+}
+.feature:hover { transform: translateY(-4px); background: var(--surface-2); box-shadow: inset 0 0 0 2px rgba(95, 208, 104, 0.45); }
+.feature h3 { font-size: 18px; margin: 18px 0 8px; }
+.feature p { margin: 0; font-size: 14.5px; }
+.feature-ico {
+  display: grid; place-items: center; width: 52px; height: 52px; color: var(--on-grass); background: var(--grass);
+  box-shadow: inset -4px -4px 0 var(--grass-lo), inset 4px 4px 0 var(--grass-hi);
+}
+.feature-ico svg { width: 24px; height: 24px; }
+.feature:nth-child(3n + 2) .feature-ico { background: var(--gold); color: var(--on-gold); box-shadow: inset -4px -4px 0 var(--gold-lo), inset 4px 4px 0 var(--gold-hi); }
+.feature:nth-child(3n) .feature-ico { background: var(--lapis); color: #fff; box-shadow: inset -4px -4px 0 var(--lapis-lo), inset 4px 4px 0 #92a8ff; }
+
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.steps li { display: flex; gap: 18px; align-items: flex-start; padding: 24px; box-shadow: inset 0 0 0 2px var(--line-soft); }
+.step-n { font-size: 26px; color: var(--grass); }
+.steps h3 { font-size: 18px; margin-bottom: 6px; }
+.steps p { margin: 0; font-size: 14.5px; }
+
+.final-cta {
+  display: flex; align-items: center; gap: 24px; padding: 32px 36px;
+  background: linear-gradient(90deg, rgba(95, 208, 104, 0.14), rgba(91, 124, 255, 0.10)), var(--surface);
+  box-shadow: inset 0 0 0 2px rgba(95, 208, 104, 0.4);
+}
+.final-cta > svg { width: 40px; height: 40px; color: var(--grass); flex: none; }
+.final-cta > div { flex: 1; }
+.final-cta h2 { font-size: 28px; margin-bottom: 4px; }
+.final-cta p { margin: 0; }
+
+.land-foot { padding: 30px 0 40px; font-size: 12.5px; text-align: center; box-shadow: inset 0 2px 0 var(--line-soft); }
+
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: 1fr; padding-top: 30px; }
+  .hero-art { order: -1; }
+  .features { grid-template-columns: repeat(2, 1fr); }
+}

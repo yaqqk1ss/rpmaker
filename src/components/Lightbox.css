@@ -1,0 +1,2 @@
+.modal.lightbox { padding: 0; background: transparent; box-shadow: none; max-width: min(90vw, 1100px); }
+.lightbox-img { display: block; max-width: 100%; max-height: calc(100vh - var(--titlebar-h) - 48px); object-fit: contain; }

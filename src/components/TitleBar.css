@@ -1,0 +1,18 @@
+.titlebar {
+  position: fixed; inset: 0 0 auto 0; height: var(--titlebar-h); z-index: 100;
+  display: flex; align-items: stretch;
+  background: rgba(14, 16, 21, 0.82);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 -2px 0 var(--line-soft);
+  -webkit-app-region: drag;
+}
+.titlebar-brand { display: flex; align-items: center; padding: 0 14px; }
+.titlebar-drag { flex: 1; }
+.titlebar-ctrls { display: flex; -webkit-app-region: no-drag; }
+.titlebar-ctrls button {
+  width: 48px; border: 0; background: transparent; color: var(--text-dim); cursor: pointer;
+  display: grid; place-items: center; transition: background var(--dur-fast), color var(--dur-fast);
+}
+.titlebar-ctrls button svg { width: 15px; height: 15px; }
+.titlebar-ctrls button:hover { background: var(--surface-2); color: var(--text); }
+.titlebar-ctrls button.close:hover { background: var(--redstone); color: #fff; }

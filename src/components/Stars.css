@@ -1,0 +1,14 @@
+.rating-chip svg { width: 13px; height: 13px; }
+.rating-chip svg.filled { color: var(--gold); fill: var(--gold); }
+.rating-chip i { font-style: normal; color: var(--text-faint); }
+.star-input { display: inline-flex; gap: 2px; }
+.star-input button {
+  width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--text-faint); transition: color var(--dur-fast), transform var(--dur-fast) var(--ease-spring);
+}
+.star-input button svg { width: 24px; height: 24px; }
+.star-input button.on { color: var(--gold); }
+.star-input button.on svg { fill: var(--gold); }
+.star-input button:hover:not(:disabled) { transform: scale(1.15); }
+.star-input button:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.star-input button:disabled { cursor: not-allowed; opacity: 0.5; }

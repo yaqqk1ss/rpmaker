@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  blendPx, brush, floodFill, getPx, linePoints, rectPoints, RGBA, shadePx, useEditor,
+} from './store';
+import { rgbaToHex } from '../../lib/textures';
+import { useT } from '../../i18n';
+
+interface Props {
+  showOriginal: boolean;
+  onStrokeEnd(): void;
+}
+
+/** Холст: отрисовка текстуры с увеличением, сетка, курсор и все инструменты */
+export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
+  const t = useT();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bufRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
+
+  const pixels = useEditor((s) => s.pixels);
+  const path = useEditor((s) => s.path);
+  const original = useEditor((s) => s.original);
+  const rev = useEditor((s) => s.rev);
+  const zoom = useEditor((s) => s.zoom);
+  const grid = useEditor((s) => s.grid);
+  const tool = useEditor((s) => s.tool);
+  const size = useEditor((s) => s.size);
+  const primary = useEditor((s) => s.primary);
+  const mirror = useEditor((s) => s.mirror);
+
+  /* ---------- Подбор масштаба под окно при открытии текстуры ---------- */
+  useEffect(() => {
+    if (!pixels || !wrapRef.current) return;
+    const { clientWidth: cw, clientHeight: ch } = wrapRef.current;
+    const fit = Math.max(2, Math.floor(Math.min((cw - 80) / pixels.w, (ch - 80) / pixels.h)));
+    useEditor.getState().set({ zoom: Math.min(fit, 48) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pixels?.w, pixels?.h, path]);
+
+  /* ---------- Отрисовка ---------- */
+  const render = useCallback(() => {
+    const c = canvasRef.current;
+    const src = showOriginal && original ? original : pixels;
+    if (!c || !src) return;
+    const buf = bufRef.current;
+    buf.width = src.w; buf.height = src.h;
+    buf.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(src.data), src.w, src.h), 0, 0);
+
+    c.width = src.w * zoom; c.height = src.h * zoom;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(buf, 0, 0, c.width, c.height);
+
+    // предпросмотр линии/прямоугольника
+    const st = stroke.current;
+    if (st?.preview.length) {
+      ctx.fillStyle = st.button === 2 ? 'rgba(255,255,255,0.5)' : `rgba(${primary[0]},${primary[1]},${primary[2]},${Math.max(0.35, primary[3] / 255)})`;
+      for (const [x, y] of st.preview) ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+    }
+
+    if (grid && zoom >= 6) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 1; x < src.w; x++) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
+      for (let y = 1; y < src.h; y++) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
+      ctx.stroke();
+      // каждые 8 пикселей — линия поярче
+      if (src.w >= 16) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        for (let x = 8; x < src.w; x += 8) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
+        for (let y = 8; y < src.h; y += 8) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
+        ctx.stroke();
+      }
+    }
+
+    if (mirror) {
+      ctx.strokeStyle = 'rgba(91,124,255,0.8)';
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(c.width / 2, 0); ctx.lineTo(c.width / 2, c.height); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // курсор
+    if (hover && !showOriginal) {
+      const pts = tool === 'fill' || tool === 'picker' ? [hover] : brush(hover[0], hover[1], tool === 'line' || tool === 'rect' ? 1 : size);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      for (const [x, y] of pts) ctx.strokeRect(x * zoom + 1, y * zoom + 1, zoom - 2, zoom - 2);
+    }
+  }, [pixels, original, showOriginal, zoom, grid, hover, tool, size, primary, mirror]);
+
+  useEffect(render, [render, rev]);
+
+  /* ---------- Указатель ---------- */
+  const toCell = (e: React.PointerEvent): [number, number] => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return [Math.floor((e.clientX - r.left) / (r.width / pixels!.w)), Math.floor((e.clientY - r.top) / (r.height / pixels!.h))];
+  };
+
+  const withMirror = (pts: [number, number][]) =>
+    mirror && pixels ? pts.concat(pts.map(([x, y]) => [pixels.w - 1 - x, y] as [number, number])) : pts;
+
+  const paint = (pts: [number, number][], button: number) => {
+    const st = useEditor.getState();
+    const p = st.pixels!;
+    const color: RGBA = st.tool === 'eraser' ? [0, 0, 0, 0] : button === 2 ? st.secondary : st.primary;
+    const painted = stroke.current!.painted;
+    for (const [x, y] of withMirror(pts)) {
+      if (x < 0 || y < 0 || x >= p.w || y >= p.h) continue;
+      const k = y * p.w + x;
+      if (painted.has(k)) continue; // за один мазок пиксель смешивается один раз
+      painted.add(k);
+      blendPx(p, x, y, color);
+    }
+  };
+
+  const shade = (pts: [number, number][], button: number) => {
+    const p = useEditor.getState().pixels!;
+    for (const [x, y] of withMirror(pts)) {
+      const k = y * p.w + x;
+      if (stroke.current!.shaded.has(k)) continue; // один раз за мазок
+      stroke.current!.shaded.add(k);
+      shadePx(p, x, y, button === 2 ? -0.12 : 0.12);
+    }
+  };
+
+  function pick(x: number, y: number, button: number) {
+    const st = useEditor.getState();
+    if (!st.pixels || x < 0 || y < 0 || x >= st.pixels.w || y >= st.pixels.h) return;
+    const c = getPx(st.pixels, x, y);
+    st.set(button === 2 ? { secondary: c } : { primary: c });
+    if (c[3]) st.pushRecent(rgbaToHex(c[0], c[1], c[2]));
+  }
+
+  function onDown(e: React.PointerEvent) {
+    if (!pixels || showOriginal) return;
+    e.preventDefault();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    const [x, y] = toCell(e);
+    const st = useEditor.getState();
+    const button = e.button === 2 ? 2 : 0;
+    const activeTool = e.altKey ? 'picker' : st.tool;
+
+    if (activeTool === 'picker') { pick(x, y, button); return; }
+    st.snapshot();
+    stroke.current = { button, start: [x, y], last: [x, y], shaded: new Set(), painted: new Set(), preview: [] };
+
+    if (activeTool === 'fill') {
+      const color = button === 2 ? st.secondary : st.primary;
+      const mx = pixels.w - 1 - x;
+      const before = mirror && mx !== x ? getPx(pixels, mx, y).join() : null;
+      floodFill(pixels, x, y, color);
+      // зеркальная заливка — только если та область не залилась первой
+      if (before !== null && getPx(pixels, mx, y).join() === before) floodFill(pixels, mx, y, color);
+      stroke.current = null;
+      st.touch(); onStrokeEnd();
+      return;
+    }
+    if (activeTool === 'pencil' || activeTool === 'eraser') paint(brush(x, y, st.size), button);
+    if (activeTool === 'shade') shade(brush(x, y, st.size), button);
+    if (activeTool === 'line' || activeTool === 'rect') stroke.current.preview = [[x, y]];
+    st.touch();
+  }
+
+  function onMove(e: React.PointerEvent) {
+    if (!pixels) return;
+    const [x, y] = toCell(e);
+    setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
+    const st = stroke.current;
+    if (!st) return;
+    const s = useEditor.getState();
+    if (s.tool === 'pencil' || s.tool === 'eraser' || s.tool === 'shade') {
+      if (st.last[0] === x && st.last[1] === y) return;
+      const pts = linePoints(st.last[0], st.last[1], x, y).flatMap(([px, py]) => brush(px, py, s.size));
+      if (s.tool === 'shade') shade(pts, st.button); else paint(pts, st.button);
+      st.last = [x, y];
+      s.touch();
+    } else if (s.tool === 'line' || s.tool === 'rect') {
+      let [ex, ey] = [x, y];
+      if (e.shiftKey && s.tool === 'line') {
+        // Shift — горизонталь/вертикаль/45°
+        const dx = x - st.start[0], dy = y - st.start[1];
+        if (Math.abs(dx) > 2 * Math.abs(dy)) ey = st.start[1];
+        else if (Math.abs(dy) > 2 * Math.abs(dx)) ex = st.start[0];
+        else { const m = Math.max(Math.abs(dx), Math.abs(dy)); ex = st.start[0] + Math.sign(dx) * m; ey = st.start[1] + Math.sign(dy) * m; }
+      }
+      const pts = s.tool === 'line'
+        ? linePoints(st.start[0], st.start[1], ex, ey)
+        : rectPoints(st.start[0], st.start[1], ex, ey, s.fillShapes || e.shiftKey);
+      st.preview = withMirror(pts);
+      render();
+    }
+  }
+
+  function onUp() {
+    const st = stroke.current;
+    if (!st) return;
+    const s = useEditor.getState();
+    if ((s.tool === 'line' || s.tool === 'rect') && st.preview.length) {
+      const color: RGBA = st.button === 2 ? s.secondary : s.primary;
+      const seen = new Set<string>();
+      for (const [x, y] of st.preview) {
+        const k = x + ',' + y;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        blendPx(s.pixels!, x, y, color);
+      }
+    }
+    stroke.current = null;
+    s.touch();
+    if (s.tool !== 'eraser' && s.tool !== 'shade') {
+      const c = st.button === 2 ? s.secondary : s.primary;
+      if (c[3]) s.pushRecent(rgbaToHex(c[0], c[1], c[2]));
+    }
+    onStrokeEnd();
+  }
+
+  /* ---------- Колесо: Ctrl/обычное — масштаб ---------- */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const s = useEditor.getState();
+      const next = Math.round(s.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+      s.set({ zoom: Math.max(2, Math.min(64, next === s.zoom ? s.zoom + (e.deltaY < 0 ? 1 : -1) : next)) });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const cursor = tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+
+  return (
+    <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>
+      {pixels && (
+        <div className="canvas-frame checker" style={{ width: pixels.w * zoom, height: pixels.h * zoom }}>
+          <canvas
+            ref={canvasRef}
+            className="pixel"
+            style={{ cursor }}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={() => setHover(null)}
+          />
+          {showOriginal && <span className="canvas-badge">{t('editor.original')}</span>}
+        </div>
+      )}
+      {pixels && hover && hover[0] >= 0 && hover[1] >= 0 && hover[0] < pixels.w && hover[1] < pixels.h && (
+        <div className="canvas-coords">
+          x {hover[0]} · y {hover[1]}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,19 @@
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--bg-2); box-shadow: inset 0 0 0 2px var(--line); }
+.auth-tabs button {
+  position: relative; height: 44px; border: 0; background: transparent; cursor: pointer;
+  font-weight: 600; font-size: 16px; color: var(--text-dim); transition: color var(--dur);
+}
+.auth-tabs button.on { color: var(--on-grass); }
+.auth-tabs button > span:last-child { position: relative; }
+.auth-tab-bg { position: absolute; inset: 0; background: var(--grass); box-shadow: inset -3px -3px 0 var(--grass-lo), inset 3px 3px 0 var(--grass-hi); }
+.auth-sub { margin: 18px 0 20px; font-size: 14px; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.auth-form .btn { margin-top: 6px; }
+.auth-note { font-size: 12.5px; text-align: center; margin: 16px 0 0; }
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 48px; }
+.pw-eye { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 40px; height: 36px; border: 0; background: none; cursor: pointer; color: var(--text-faint); display: grid; place-items: center; }
+.pw-eye:hover { color: var(--text); }
+.pw-eye svg { width: 18px; height: 18px; }
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }

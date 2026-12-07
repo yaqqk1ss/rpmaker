@@ -1,0 +1,103 @@
+.profile-wrap { max-width: 1280px; margin: 0 auto; padding: 28px 28px 60px; }
+
+/* Карточка профиля */
+.profile-card {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'ava id stats' 'up up up';
+  align-items: center; gap: 22px 28px; padding: 28px;
+  background: linear-gradient(120deg, rgba(95, 208, 104, 0.08), transparent 40%), var(--surface);
+}
+.avatar-edit { grid-area: ava; position: relative; border: 0; padding: 0; background: none; cursor: pointer; }
+.avatar-edit-ov {
+  position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); color: #fff;
+  opacity: 0; transition: opacity var(--dur);
+}
+.avatar-edit:hover .avatar-edit-ov, .avatar-edit:focus-visible .avatar-edit-ov { opacity: 1; }
+.avatar-edit-ov svg { width: 28px; height: 28px; }
+
+.profile-id { grid-area: id; min-width: 0; }
+.profile-id h1 { font-size: 34px; display: flex; align-items: center; gap: 10px; }
+.profile-id p { margin: 6px 0 12px; font-size: 14px; }
+.icon-link { border: 0; background: none; color: var(--text-faint); cursor: pointer; padding: 6px; display: grid; transition: color var(--dur-fast); }
+.icon-link:hover { color: var(--text); }
+.icon-link svg { width: 18px; height: 18px; }
+.name-edit { display: flex; gap: 8px; max-width: 420px; }
+.profile-plan { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.limit { display: flex; gap: 3px; }
+.limit i { width: 14px; height: 10px; background: var(--surface-3); }
+.limit i.on { background: var(--grass); }
+
+.profile-stats { grid-area: stats; list-style: none; margin: 0; padding: 0; display: flex; gap: 12px; }
+.profile-stats li {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px;
+  min-width: 150px; padding: 14px 18px; background: var(--bg-2); box-shadow: inset 0 0 0 2px var(--line-soft);
+}
+.profile-stats svg { grid-row: span 2; width: 22px; height: 22px; color: var(--grass); align-self: center; }
+.profile-stats b { font-size: 22px; white-space: nowrap; }
+.profile-stats span { color: var(--text-faint); font-size: 12.5px; }
+
+.profile-upsell {
+  grid-area: up; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 16px 20px; background: rgba(244, 183, 64, 0.08); box-shadow: inset 0 0 0 2px rgba(244, 183, 64, 0.3);
+}
+.profile-upsell p { margin: 0; line-height: 1.35; }
+.profile-upsell b { font-size: 19px; color: var(--gold-hi); }
+
+/* Список паков */
+.packs-head { display: flex; align-items: center; justify-content: space-between; margin: 40px 0 16px; }
+.packs-head h2 { font-size: 30px; }
+.packs-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; flex-wrap: wrap; }
+.packs-search { flex: 1; min-width: 260px; }
+.packs-toolbar .select { width: auto; min-width: 170px; }
+.packs-toolbar .btn-sm { min-height: 44px; }
+
+.packs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+.pack-card {
+  display: flex; flex-direction: column; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line);
+  transition: box-shadow var(--dur), transform var(--dur) var(--ease-out);
+}
+.pack-card:hover { box-shadow: inset 0 0 0 2px rgba(95, 208, 104, 0.5); transform: translateY(-3px); }
+.pack-card-thumb { border: 0; padding: 2px 2px 0; background: none; cursor: pointer; }
+.pack-card-body { padding: 16px 18px 6px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pack-card-body h3 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pack-card-body p { margin: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pack-card-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.pack-card-time { font-size: 12px; }
+.pack-card-actions { display: flex; gap: 6px; padding: 12px 16px 16px; align-items: center; }
+.pack-card-main { flex: 1; min-width: 0; }
+.pack-card-actions .btn-icon { width: 34px; min-height: 34px; flex: none; }
+.pack-card-thumb { position: relative; }
+.pack-card-badge {
+  position: absolute; left: 12px; top: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(91, 124, 255, 0.9);
+}
+.pack-card-badge svg { width: 13px; height: 13px; }
+.pack-card-badge.locked { color: var(--on-gold); background: rgba(244, 183, 64, 0.95); }
+.chip-origin { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold-hi); }
+.pack-card-actions .pack-card-main svg { flex: none; }
+.inline-ico { width: 14px; height: 14px; vertical-align: -2px; }
+.danger-hover:hover { background: var(--redstone) !important; color: #fff; box-shadow: none !important; }
+
+.pack-thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; display: grid; place-items: center; }
+.pack-thumb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 60%, rgba(14, 16, 21, 0.5)); pointer-events: none; }
+.pack-thumb-icon { height: 78%; aspect-ratio: 1; transition: transform var(--dur) var(--ease-spring); }
+.pack-card:hover .pack-thumb-icon, .pack-card:hover .pack-thumb-mosaic { transform: scale(1.06) rotate(-2deg); }
+.pack-thumb-mosaic { display: grid; gap: 4px; height: 78%; aspect-ratio: 1; transition: transform var(--dur) var(--ease-spring); }
+.pack-thumb-mosaic img { width: 100%; height: 100%; }
+.pack-thumb-empty { opacity: 0.5; }
+.pack-thumb-shot { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur) var(--ease-spring); }
+.pack-card:hover .pack-thumb-shot { transform: scale(1.06); }
+.pack-thumb-noshot { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; text-align: center; }
+.pack-thumb-sm { aspect-ratio: 1; }
+
+.packs-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 60px 20px; }
+.packs-empty > svg { width: 56px; height: 56px; color: var(--grass); }
+.packs-empty h3 { font-size: 28px; }
+.packs-empty p { margin: 0 0 10px; max-width: 420px; }
+.packs-none { grid-column: 1 / -1; text-align: center; padding: 40px 0; }
+
+@media (max-width: 1200px) {
+  .profile-card { grid-template-columns: auto 1fr; grid-template-areas: 'ava id' 'stats stats' 'up up'; }
+}
+.pack-card-badge.hidden-badge { background: rgba(30, 34, 44, 0.92); color: var(--text-dim); }
+.inline-link { color: var(--grass-hi); text-decoration: none; white-space: nowrap; }
+.inline-link:hover { text-decoration: underline; }

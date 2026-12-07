@@ -1,0 +1,13 @@
+.modal-root {
+  position: fixed; inset: var(--titlebar-h) 0 0 0; z-index: 90;
+  display: grid; place-items: center; padding: 24px;
+}
+.modal-backdrop { position: absolute; inset: 0; background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(4px); }
+.modal {
+  position: relative; max-width: 100%; max-height: calc(100vh - var(--titlebar-h) - 48px);
+  overflow: auto; padding: 28px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line), var(--shadow-lg);
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.modal-head h2 { font-size: 24px; }

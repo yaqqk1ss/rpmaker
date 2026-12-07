@@ -1,0 +1,439 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
+  FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2,
+} from 'lucide-react';
+import { exportPack, usePacks } from '../../lib/packs';
+import { useAuth } from '../../lib/auth';
+import {
+  BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, pixelHash, pixelsToDataURL, prettyName, readBase, useVanillaProgress,
+} from '../../lib/textures';
+import { useVersions } from '../../lib/versions';
+import { useT } from '../../i18n';
+import { Tool, upscale, useEditor } from './store';
+import { PixelCanvas } from './PixelCanvas';
+import { Palette } from './Palette';
+import { Preview } from './Preview';
+import { PackPanel } from './PackPanel';
+import { SoundsPanel } from './SoundsPanel';
+import { AddTextureModal, LazyThumb } from './AddTextureModal';
+import { PublicSwitch } from './PublicSwitch';
+import { UpgradeModal } from '../../components/UpgradeModal';
+import { Modal } from '../../components/Modal';
+import { toast } from '../../components/Toast';
+import { LogoMark } from '../../components/Logo';
+import './Editor.css';
+
+const TOOLS: { id: Tool; icon: typeof Brush; key: string }[] = [
+  { id: 'pencil', icon: Brush, key: 'B' },
+  { id: 'eraser', icon: Eraser, key: 'E' },
+  { id: 'fill', icon: PaintBucket, key: 'G' },
+  { id: 'picker', icon: Pipette, key: 'I' },
+  { id: 'line', icon: Slash, key: 'L' },
+  { id: 'rect', icon: Square, key: 'U' },
+  { id: 'shade', icon: SunMoon, key: 'S' },
+];
+
+const QUICK = ['block/stone.png', 'block/dirt.png', 'block/oak_planks.png', 'block/diamond_ore.png', 'item/diamond.png', 'item/iron_sword.png', 'item/apple.png', 'block/bricks.png', 'block/grass_block_side.png'];
+
+export function Editor() {
+  const t = useT();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const user = useAuth((s) => s.user)!;
+  const pack = usePacks((s) => s.packs.find((p) => p.id === id));
+  const loaded = usePacks((s) => s.loaded);
+  const { setTexture, removeTexture } = usePacks();
+
+  // подписка только на нужные поля — чтобы мазки не перерисовывали весь экран
+  const ed = useEditor(useShallow((s) => ({
+    tool: s.tool, size: s.size, mirror: s.mirror, grid: s.grid, fillShapes: s.fillShapes, zoom: s.zoom,
+    path: s.path, pixels: s.pixels, original: s.original,
+    undoLen: s.undoStack.length, redoLen: s.redoStack.length, set: s.set, undo: s.undo, redo: s.redo,
+  })));
+  const [catalog, setCatalog] = useState<BaseCatalog | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [tab, setTab] = useState<'paint' | 'pack' | 'sounds'>('paint');
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [saved, setSaved] = useState<'saved' | 'saving'>('saved');
+  const [exporting, setExporting] = useState(false);
+  const [upgrade, setUpgrade] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const pngRef = useRef<HTMLInputElement>(null);
+  const saveTimer = useRef<number>(undefined);
+
+  /* ---------- Загрузка каталога базовых текстур ---------- */
+  useEffect(() => { useVersions.getState().load(); }, []);
+  useEffect(() => {
+    if (!pack) return;
+    let alive = true;
+    setCatalog(null);
+    getCatalog(pack.version).then((c) => {
+      if (!alive) return;
+      setCatalog(c);
+      if (c.error && c.kind === 'vanilla') toast(t('vanilla.fallback', { v: c.version }), 'info');
+      else if (c.error) toast(t('vanilla.failed', { v: pack.version }), 'err');
+    });
+    return () => { alive = false; };
+  }, [pack?.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const progress = useVanillaProgress((s) => (pack ? s.byId[pack.version] : undefined));
+
+  /* ---------- Если пак не найден ---------- */
+  useEffect(() => { if (loaded && !pack) navigate('/profile', { replace: true }); }, [loaded, pack, navigate]);
+  /* ---------- Пак сверх лимита — только скачивание ---------- */
+  useEffect(() => {
+    if (pack?.locked) { toast(t('editor.locked'), 'info'); navigate('/profile', { replace: true }); }
+  }, [pack?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- Открытие текстуры ---------- */
+  const openTexture = useCallback(async (path: string) => {
+    const p = usePacks.getState().packs.find((x) => x.id === id);
+    const entry = p?.textures[path];
+    if (!entry) return;
+    const [pixels, orig] = await Promise.all([
+      loadPixels(entry.data),
+      catalog ? readBase(catalog, path).then((d) => (d ? loadPixels(d) : null)) : Promise.resolve(null),
+    ]);
+    useEditor.getState().open(path, pixels, orig);
+    setShowOriginal(false);
+  }, [id, catalog]);
+
+  // При входе — открыть первую текстуру; при уходе — закрыть
+  useEffect(() => {
+    const first = pack && Object.keys(pack.textures).sort()[0];
+    if (first && !useEditor.getState().path) openTexture(first);
+  }, [pack?.id, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => useEditor.getState().close(), []);
+
+  /* ---------- Автосохранение после каждого мазка ---------- */
+  const save = useCallback(() => {
+    setSaved('saving');
+    clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      const { pixels, path } = useEditor.getState();
+      if (!pixels || !path || !id) return;
+      setTexture(id, { path, data: pixelsToDataURL(pixels), px: pixelHash(pixels), updatedAt: Date.now() });
+      setSaved('saved');
+    }, 300);
+  }, [id, setTexture]);
+  useEffect(() => () => {
+    // сохранить несохранённое при уходе со страницы
+    if (saveTimer.current) { clearTimeout(saveTimer.current); const { pixels, path } = useEditor.getState(); if (pixels && path && id) setTexture(id, { path, data: pixelsToDataURL(pixels), px: pixelHash(pixels), updatedAt: Date.now() }); }
+  }, [id, setTexture]);
+
+  /* ---------- Добавление текстур ---------- */
+  async function addTextures(paths: string[]) {
+    if (!catalog || !id) return;
+    let added = 0;
+    for (const p of paths) {
+      const data = await readBase(catalog, p);
+      if (data) { setTexture(id, { path: p, data, updatedAt: Date.now() }); added++; }
+    }
+    setAdding(false);
+    if (added) {
+      toast(t('editor.added', { n: added }));
+      await new Promise((r) => setTimeout(r, 0));
+      openTexture(paths[0]);
+    }
+  }
+
+  async function doRemove(path: string) {
+    if (!id) return;
+    removeTexture(id, path);
+    if (ed.path === path) useEditor.getState().close();
+    setConfirmRemove(null);
+    toast(t('editor.removed'), 'info');
+  }
+
+  /* ---------- Экспорт ---------- */
+  async function doExport() {
+    if (!pack) return;
+    setExporting(true);
+    try {
+      const where = await exportPack(usePacks.getState().packs.find((p) => p.id === pack.id)!, t('editor.export'));
+      if (where) toast(t('editor.exported'));
+    } catch { toast(t('editor.exportFail'), 'err'); }
+    finally { setExporting(false); }
+  }
+
+  /* ---------- Действия с текстурой ---------- */
+  function resetToOriginal() {
+    if (!ed.original) return;
+    useEditor.getState().replace(clonePixels(ed.original));
+    save();
+    toast(t('editor.resetDone'), 'info');
+  }
+
+  async function loadPng(f?: File) {
+    if (!f) return;
+    const url = await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(f); });
+    useEditor.getState().replace(await loadPixels(url));
+    save();
+    toast(t('editor.pngLoaded'));
+  }
+
+  function doUpscale() {
+    if (user.plan !== 'pro') { setUpgrade(t('editor.hdPro')); return; }
+    const p = useEditor.getState().pixels;
+    if (!p) return;
+    if (p.w >= 64) { toast(t('editor.hdMax'), 'info'); return; }
+    useEditor.getState().replace(upscale(p, 2));
+    save();
+    toast(t('editor.hdDone', { w: p.w * 2, h: p.h * 2 }));
+  }
+
+  /* ---------- Горячие клавиши ---------- */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select, [role=dialog]')) return;
+      const s = useEditor.getState();
+      const k = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (s.undo()) save(); }
+        else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (s.redo()) save(); }
+        else if (k === 's') { e.preventDefault(); toast(t('editor.autosave'), 'info'); }
+        else if (k === 'e') { e.preventDefault(); doExport(); }
+        return;
+      }
+      const tool = TOOLS.find((x) => x.key.toLowerCase() === k || (k === 'и' && x.id === 'pencil'));
+      if (tool) { s.set({ tool: tool.id }); return; }
+      if (k === 'x') s.set({ primary: s.secondary, secondary: s.primary });
+      else if (k === 'm') s.set({ mirror: !s.mirror });
+      else if (k === 't') s.set({ grid: !s.grid });
+      else if (k === '=' || k === '+') s.set({ zoom: Math.min(64, s.zoom + 2) });
+      else if (k === '-') s.set({ zoom: Math.max(2, s.zoom - 2) });
+      else if (k === '[') s.set({ size: Math.max(1, s.size - 1) });
+      else if (k === ']') s.set({ size: Math.min(4, s.size + 1) });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- Список текстур пака ---------- */
+  const entries = useMemo(() => Object.values(pack?.textures ?? {}).sort((a, b) => a.path.localeCompare(b.path)), [pack?.textures]);
+  const cats = useMemo(() => Array.from(new Set(entries.map((e) => categoryOf(e.path)))), [entries]);
+  const shown = entries.filter((e) => (filter === 'all' || categoryOf(e.path) === filter) && (!q || e.path.includes(q.trim().toLowerCase().replace(/\s+/g, '_'))));
+  const inPack = useMemo(() => new Set(entries.map((e) => e.path)), [entries]);
+  const quick = catalog ? QUICK.filter((p) => catalog.paths.includes(p) && !inPack.has(p)).slice(0, 6) : [];
+
+  if (!pack || pack.locked) return null;
+  const catLabel = (c: string) => { const l = t(`categories.${c}`); return l.startsWith('categories.') ? c : l; };
+
+  return (
+    <div className="editor">
+      {/* ---------- Верхняя панель ---------- */}
+      <header className="ed-top">
+        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile')}><ArrowLeft /> {t('editor.back')}</button>
+        <div className="ed-title">
+          <LogoMark size={22} />
+          <b className="h-pixel">{pack.name || t('common.untitled')}</b>
+          <span className="chip">Java {pack.version}</span>
+          <AnimatePresence mode="wait">
+            <motion.span key={saved} className="ed-saved faint" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              {saved === 'saving' ? <><Loader2 className="spin" /> {t('editor.saving')}</> : <><Check /> {t('editor.saved')}</>}
+            </motion.span>
+          </AnimatePresence>
+          <PublicSwitch pack={pack} onNeedPro={() => setUpgrade(t('editor.publish.blockPro'))} />
+        </div>
+        <div className="ed-top-actions">
+          <button className="btn btn-ghost btn-icon btn-sm" title={t('editor.undo')} aria-label={t('editor.undo')} disabled={!ed.undoLen}
+            onClick={() => ed.undo() && save()}><Undo2 /></button>
+          <button className="btn btn-ghost btn-icon btn-sm" title={t('editor.redo')} aria-label={t('editor.redo')} disabled={!ed.redoLen}
+            onClick={() => ed.redo() && save()}><Redo2 /></button>
+          <button className="btn btn-primary btn-sm" onClick={doExport} disabled={exporting}>
+            {exporting ? <Loader2 className="spin" /> : <Download />} {t('editor.export')}
+          </button>
+        </div>
+      </header>
+
+      <div className="ed-body">
+        {/* ---------- Слева: текстуры пака ---------- */}
+        <aside className="ed-left">
+          <div className="ed-left-head">
+            <h3 className="h-pixel">{t('editor.textures')} <i className="faint">{entries.length}</i></h3>
+            <button className="btn btn-primary btn-sm" onClick={() => setAdding(true)} disabled={!catalog}><Plus /> {t('common.add')}</button>
+          </div>
+          <div className="input-icon ed-search">
+            <Search />
+            <input className="input" placeholder={t('editor.findInPack')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('editor.findInPack')} />
+          </div>
+          {cats.length > 1 && (
+            <div className="ed-cats">
+              {['all', ...cats].map((c) => (
+                <button key={c} className={filter === c ? 'on' : ''} onClick={() => setFilter(c)}>
+                  {c === 'all' ? t('editor.all') : catLabel(c)}
+                </button>
+              ))}
+            </div>
+          )}
+          <ul className="ed-list">
+            <AnimatePresence initial={false}>
+              {shown.map((e) => (
+                <motion.li key={e.path} layout initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }}>
+                  <button className={`ed-item ${ed.path === e.path ? 'on' : ''}`} onClick={() => openTexture(e.path)}>
+                    <span className="ed-item-thumb checker"><img src={e.data} alt="" draggable={false} /></span>
+                    <span className="ed-item-text"><b>{prettyName(e.path)}</b><i>{e.path.replace(/\.png$/, '')}</i></span>
+                  </button>
+                  <button className="ed-item-del" aria-label={t('editor.removeAria', { name: prettyName(e.path) })} title={t('editor.removeTip')} onClick={() => setConfirmRemove(e.path)}><Trash2 /></button>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+          {!entries.length && (
+            <div className="ed-left-empty">
+              <Layers />
+              <p className="muted">{t('editor.emptyLeft')}</p>
+            </div>
+          )}
+        </aside>
+
+        {/* ---------- Центр: инструменты и холст ---------- */}
+        <section className="ed-center">
+          {ed.pixels ? (
+            <>
+              <div className="ed-tools" role="toolbar" aria-label={t('editor.tools')}>
+                {TOOLS.map((tl) => (
+                  <button key={tl.id} className={`ed-tool ${ed.tool === tl.id ? 'on' : ''}`} onClick={() => ed.set({ tool: tl.id })}
+                    aria-label={t(`editor.toolNames.${tl.id}`)} aria-pressed={ed.tool === tl.id}>
+                    {ed.tool === tl.id && <motion.span layoutId="tool-bg" className="ed-tool-bg" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
+                    <tl.icon />
+                    <span className="ed-tip">{t(`editor.toolNames.${tl.id}`)} <span className="kbd">{tl.key}</span></span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="ed-options">
+                {(ed.tool === 'pencil' || ed.tool === 'eraser' || ed.tool === 'shade') && (
+                  <div className="ed-opt">
+                    <span className="faint">{t('editor.size')}</span>
+                    {[1, 2, 3, 4].map((n) => (
+                      <button key={n} className={`ed-size ${ed.size === n ? 'on' : ''}`} onClick={() => ed.set({ size: n })} aria-label={t('editor.sizeN', { n })}>
+                        <i style={{ width: 3 + n * 3, height: 3 + n * 3 }} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {ed.tool === 'rect' && (
+                  <label className="ed-opt ed-check">
+                    <input type="checkbox" checked={ed.fillShapes} onChange={(e) => ed.set({ fillShapes: e.target.checked })} /> {t('editor.filled')}
+                  </label>
+                )}
+                <button className={`ed-chipbtn ${ed.mirror ? 'on' : ''}`} onClick={() => ed.set({ mirror: !ed.mirror })} aria-pressed={ed.mirror} title={t('editor.mirrorTip')}>
+                  <FlipHorizontal2 /> {t('editor.mirror')}
+                </button>
+                <button className={`ed-chipbtn ${ed.grid ? 'on' : ''}`} onClick={() => ed.set({ grid: !ed.grid })} aria-pressed={ed.grid} title={t('editor.gridTip')}>
+                  <Grid3x3 /> {t('editor.grid')}
+                </button>
+                <span className="grow" />
+                <div className="ed-opt">
+                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: Math.max(2, ed.zoom - 2) })} aria-label={t('editor.zoomOut')}><ZoomOut /></button>
+                  <span className="ed-zoom">{ed.zoom * 100 / 16 | 0}%</span>
+                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: Math.min(64, ed.zoom + 2) })} aria-label={t('editor.zoomIn')}><ZoomIn /></button>
+                </div>
+              </div>
+
+              <PixelCanvas showOriginal={showOriginal} onStrokeEnd={save} />
+
+              <div className="ed-bottom">
+                <span className="ed-path">
+                  <b className="h-pixel">{prettyName(ed.path!)}</b>
+                  <i className="faint">{ed.pixels.w}×{ed.pixels.h}</i>
+                </span>
+                <span className="grow" />
+                {ed.original && (
+                  <>
+                    <button className="btn btn-ghost btn-sm" onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)}
+                      onPointerLeave={() => setShowOriginal(false)} title={t('editor.holdToCompare')}>
+                      <Eye /> {t('editor.original')}
+                    </button>
+                    <button className="btn btn-ghost btn-sm" onClick={resetToOriginal}><RotateCcw /> {t('editor.reset')}</button>
+                  </>
+                )}
+                <button className="btn btn-ghost btn-sm" onClick={() => pngRef.current?.click()}><Upload /> {t('editor.png')}</button>
+                <button className="btn btn-ghost btn-sm" onClick={doUpscale} title={t('editor.hdTip')}>
+                  <Maximize2 /> {t('editor.hd')} {user.plan !== 'pro' && <Crown className="gold-ico" />}
+                </button>
+                <input ref={pngRef} type="file" accept="image/png" hidden onChange={(e) => { loadPng(e.target.files?.[0]); e.target.value = ''; }} />
+              </div>
+            </>
+          ) : (
+            <div className="ed-empty">
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="ed-empty-inner">
+                {!catalog && <DownloadProgress version={pack.version} progress={progress} />}
+                <LogoMark size={64} />
+                <h2 className="h-pixel">{entries.length ? t('editor.emptyTitleSome') : t('editor.emptyTitleNone')}</h2>
+                <p className="muted">
+                  {entries.length ? t('editor.emptyTextSome') : t('editor.emptyTextNone')}
+                </p>
+                {quick.length > 0 && catalog && (
+                  <div className="ed-quick">
+                    {quick.map((p) => (
+                      <button key={p} className="ed-quick-item" onClick={() => addTextures([p])}>
+                        <LazyThumb cat={catalog} path={p} />
+                        <span>{prettyName(p)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button className="btn btn-primary btn-lg" onClick={() => setAdding(true)} disabled={!catalog}><Plus /> {t('editor.chooseAll')}</button>
+              </motion.div>
+            </div>
+          )}
+        </section>
+
+        {/* ---------- Справа: палитра / пак ---------- */}
+        <aside className="ed-right">
+          <div className="ed-tabs" role="tablist">
+            {([['paint', t('editor.colors'), PaletteIcon], ['pack', t('editor.pack'), Settings2], ['sounds', t('editor.soundsTab'), Music2]] as const).map(([k, label, I]) => (
+              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+                {tab === k && <motion.span layoutId="ed-tab" className="ed-tab-bg" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+                <I /> <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.div key={tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
+              {tab === 'paint' ? (<><Preview /><Palette /></>)
+                : tab === 'pack' ? <PackPanel pack={pack} onExport={doExport} exporting={exporting} />
+                  : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
+            </motion.div>
+          </AnimatePresence>
+        </aside>
+      </div>
+
+      <AddTextureModal open={adding} onClose={() => setAdding(false)} catalog={catalog} inPack={inPack} onAdd={addTextures} />
+      <UpgradeModal open={upgrade !== null} reason={upgrade ?? undefined} onClose={() => setUpgrade(null)} />
+      <Modal open={!!confirmRemove} onClose={() => setConfirmRemove(null)} title={t('editor.removeTitle')} width={420}>
+        <p className="muted" style={{ marginTop: 0 }}>
+          {t('editor.removeText', { name: confirmRemove ? prettyName(confirmRemove) : '' })}
+        </p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 }}>
+          <button className="btn btn-ghost" onClick={() => setConfirmRemove(null)}>{t('common.cancel')}</button>
+          <button className="btn btn-danger" onClick={() => doRemove(confirmRemove!)}><Trash2 /> {t('editor.removeBtn')}</button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** Полоска скачивания текстур версии с серверов Mojang */
+function DownloadProgress({ version, progress }: { version: string; progress?: { stage: string; received?: number; total?: number } }) {
+  const t = useT();
+  const pct = progress?.total ? Math.round(((progress.received ?? 0) / progress.total) * 100) : 0;
+  return (
+    <div className="dl-progress" role="status" aria-live="polite">
+      <span>
+        <Loader2 className="spin" />
+        {progress?.stage === 'extract' ? t('vanilla.extracting', { v: version }) : t('vanilla.downloading', { v: version, p: pct })}
+      </span>
+      <div className="dl-bar"><i style={{ width: `${progress?.stage === 'extract' ? 100 : pct}%` }} /></div>
+    </div>
+  );
+}

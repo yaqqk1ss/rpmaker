@@ -1,0 +1,28 @@
+.pricing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.price-card {
+  position: relative; display: flex; flex-direction: column; gap: 20px; padding: 28px;
+  background: var(--surface); box-shadow: inset 0 0 0 2px var(--line);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur);
+}
+.price-card:hover { transform: translateY(-4px); }
+.price-card.pro {
+  background: linear-gradient(180deg, rgba(244, 183, 64, 0.10), transparent 55%), var(--surface);
+  box-shadow: inset 0 0 0 2px rgba(244, 183, 64, 0.55);
+}
+.price-card h3 { font-size: 26px; display: flex; align-items: center; gap: 10px; }
+.price-card h3 svg { color: var(--gold); width: 24px; height: 24px; }
+.price { margin-top: 8px; display: flex; align-items: baseline; gap: 8px; }
+.price b { font-size: 40px; }
+.price-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.price-card li { display: flex; gap: 10px; align-items: flex-start; color: var(--text-dim); font-size: 14.5px; }
+.price-card li svg { width: 18px; height: 18px; color: var(--grass); flex: none; margin-top: 2px; }
+.price-card.pro li svg { color: var(--gold); }
+.price-ribbon {
+  position: absolute; top: 18px; right: 18px; display: inline-flex; align-items: center; gap: 6px;
+  font-weight: 600; font-size: 12px; padding: 4px 10px; color: var(--on-gold); background: var(--gold);
+}
+.price-ribbon svg { width: 14px; height: 14px; }
+.pricing { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.price b svg { width: 32px; height: 32px; }
+.freq-toggle { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; }
+.price-error { text-align: center; margin-top: 12px; }

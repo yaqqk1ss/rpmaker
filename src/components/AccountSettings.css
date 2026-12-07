@@ -1,0 +1,15 @@
+.account-settings { margin-top: 36px; padding: 26px 28px; display: flex; flex-direction: column; gap: 4px; }
+.account-settings h2 { margin: 0 0 14px; }
+.account-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-top: 2px solid var(--line-soft); }
+.account-row:first-of-type { border-top: 0; }
+.account-row b { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--text); }
+.account-row p { margin: 4px 0 0; font-size: 13px; max-width: 480px; }
+.account-row.danger b { color: var(--redstone); }
+.account-doc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: flex-end; }
+.switch-label { flex: none; cursor: pointer; }
+.switch-label input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-label .switch { width: 40px; height: 22px; padding: 3px; background: var(--surface-3); display: block; transition: background var(--dur); }
+.switch-label .switch i { display: block; width: 16px; height: 16px; background: var(--text-dim); transition: transform var(--dur) var(--ease-spring), background var(--dur); }
+.switch-label input:checked + .switch { background: var(--grass); }
+.switch-label input:checked + .switch i { transform: translateX(18px); background: #fff; }
+.switch-label input:focus-visible + .switch { outline: 3px solid var(--gold); outline-offset: 2px; }

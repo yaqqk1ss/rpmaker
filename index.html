@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- script-src: 'wasm-unsafe-eval' разрешает ТОЛЬКО компиляцию WebAssembly (нужно для кодировщика
+         звука в Ogg Vorbis, см. src/lib/sounds.ts) — обычный eval() строкового кода остаётся запрещён.
+         connect-src: *.supabase.co — аккаунты/паки/галерея теперь на Supabase (см. src/lib/supabaseClient.ts),
+         wss:// — для auto-refresh токена и будущего Realtime. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ws://localhost:5173 http://localhost:5173 https://*.supabase.co wss://*.supabase.co" />
+    <title>RPMaker</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
