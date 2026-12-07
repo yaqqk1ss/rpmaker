@@ -17,8 +17,12 @@ import { useT } from '../i18n';
 import './Landing.css';
 
 const FEATURE_ICONS = [Brush, Layers, GitBranch, PackageOpen, Images, Download];
-/** Публичный сайт (не внутри Electron) — только витрина: без входа, оформление тарифа ведёт к скачиванию */
-const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker/releases/latest';
+/** Публичный сайт (не внутри Electron) — только витрина: без входа, оформление тарифа ведёт к скачиванию.
+ *  Отдельный ПУБЛИЧНЫЙ репозиторий только для релизов — основной rpmaker приватный (исходники не
+ *  должны быть видны), а GitHub не даёт анонимно скачивать ассеты релизов из приватного репо.
+ *  /latest/download/<файл> — стабильная ссылка на ассет последнего релиза (не меняется при обновлении
+ *  версии), работает только если имя файла в каждом релизе совпадает — см. build.nsis.artifactName. */
+const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker-releases/releases/latest/download/RPMaker-Setup.exe';
 const goDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener');
 
 const rise = {
