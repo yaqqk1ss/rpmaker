@@ -76,4 +76,36 @@
   .hero { grid-template-columns: 1fr; padding-top: 30px; }
   .hero-art { order: -1; }
   .features { grid-template-columns: repeat(2, 1fr); }
+  .steps { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .landing { padding: 0 18px; }
+  .land-nav { margin: 0 -18px; padding: 0 18px; height: 60px; }
+  .land-links { gap: 8px; }
+  /* Features/Pricing/Gallery — якоря той же страницы (кроме Gallery), на телефоне хватает скролла;
+     на панели остаются переключатель языка и основная кнопка (вход/профиль/скачать). */
+  .land-links a { display: none; }
+  /* Узко: кнопке в шапке хватает иконки, подпись дублируется ниже в hero-cta */
+  .land-links > .btn { padding: 0 10px; font-size: 0; gap: 0; }
+
+  .hero { min-height: auto; grid-template-columns: 1fr; padding-top: 18px; padding-bottom: 32px; gap: 28px; }
+  .hero-title { font-size: clamp(30px, 9vw, 42px); }
+  .hero-lead { font-size: 15px; }
+  .hero-cta { width: 100%; }
+  .hero-cta .btn { flex: 1; justify-content: center; }
+  .hero-facts { gap: 20px; row-gap: 12px; }
+  .hero-art { transform: scale(0.8); margin: -20px 0; }
+  .hero-art-caption { flex-wrap: wrap; justify-content: center; text-align: center; }
+
+  .land-section { padding: 44px 0; }
+  .sec-title { font-size: 25px; }
+  .sec-sub { font-size: 14.5px; margin-bottom: 24px; }
+  .features { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; }
+  .steps li { padding: 18px; }
+
+  .final-cta { flex-direction: column; text-align: center; padding: 28px 22px; gap: 16px; }
+  .final-cta > div { flex: none; }
+  .final-cta .btn { width: 100%; justify-content: center; }
 }
