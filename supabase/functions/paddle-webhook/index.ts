@@ -14,7 +14,10 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 /** насколько старой может быть подпись (защита от повторной отправки перехваченного запроса) */
 const MAX_AGE_SEC = 60;
 
-const HANDLED = new Set(['subscription.created', 'subscription.updated', 'subscription.canceled', 'transaction.completed']);
+const HANDLED = new Set([
+  'subscription.created', 'subscription.updated', 'subscription.canceled', 'transaction.completed',
+  'adjustment.created', 'adjustment.updated',
+]);
 /** статусы подписки, при которых действует Pro; past_due (неуплата), paused, canceled → Free */
 const PRO_STATUSES = new Set(['active', 'trialing']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,6 +65,7 @@ interface PaddleEvent {
   data: {
     id: string;
     status: string;
+    action?: string; // только adjustment.*: 'refund' | 'chargeback' | 'credit' | …
     customer_id?: string | null;
     subscription_id?: string | null;
     custom_data?: Record<string, unknown> | null;
@@ -87,9 +91,30 @@ Deno.serve(async (req) => {
   if (!HANDLED.has(event.event_type)) return json(200, { ignored: event.event_type });
 
   const d = event.data;
+  const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+  // Одобренный возврат/чарджбэк по подписке снимает Pro — так же, как subscription.canceled.
+  // pending_approval ничего не меняет: деньги ещё не вернулись, ждём следующего adjustment.updated.
+  if (event.event_type.startsWith('adjustment.')) {
+    const revokes = (d.action === 'refund' || d.action === 'chargeback') && d.status === 'approved';
+    if (!revokes || !d.subscription_id) return json(200, { ignored: 'adjustment_not_actionable' });
+
+    const { data: profile, error: readErr } = await db.from('profiles')
+      .select('id, paddle_updated_at').eq('paddle_subscription_id', d.subscription_id).maybeSingle();
+    if (readErr) { console.error(readErr); return json(500, { error: 'db_read' }); }
+    if (!profile) return json(200, { ignored: 'unknown_subscription' });
+
+    const { data: updated, error } = await db.from('profiles')
+      .update({ plan: 'free', paddle_subscription_status: 'refunded', paddle_updated_at: event.occurred_at })
+      .eq('id', profile.id)
+      .or(`paddle_updated_at.is.null,paddle_updated_at.lt.${event.occurred_at}`)
+      .select('id');
+    if (error) { console.error(error); return json(500, { error: 'db_write' }); }
+    return json(200, { ok: true, applied: !!updated?.length, revoked: true });
+  }
+
   const isTxn = event.event_type === 'transaction.completed';
   const subscriptionId = isTxn ? d.subscription_id : d.id;
-  const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
   // Разовая покупка (не подписка): сейчас единственная — сброс дневного лимита.
   // Привязываемся к реально оплаченной цене (d.items), а не к custom_data.purpose —

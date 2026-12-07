@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Images, Info } from 'lucide-react';
+import { Search, Images } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
 import { GalleryGrid } from '../components/GalleryGrid';
@@ -82,7 +82,6 @@ export function Gallery() {
             </>} />
           )}
 
-        <p className="gal-note faint"><Info /> {t('gallery.localNote')}</p>
         <AppFooter />
       </div>
 

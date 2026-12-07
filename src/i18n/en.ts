@@ -61,7 +61,7 @@ export const en: typeof ru = {
     pro: { title: 'Pro', per: 'per month', perks: ['10 new resource packs per day', 'Hide packs from the gallery', 'Download and save packs from the gallery', 'HD textures: upscale to 32× and 64×', 'Early access to new features'] },
     popular: 'Popular', current: 'Current plan', choosePro: 'Get Pro', startFree: 'Start for free', subscribe: 'Subscribe', monthly: 'Monthly', yearly: 'Yearly', billing: 'Billing period', perYear: 'per year',
     pricesError: 'Couldn’t load prices. Check your connection and try again.', checkoutError: 'Couldn’t open checkout. Try again in a moment.',
-    demoOn: 'Pro enabled (demo — payments are not connected yet)', changed: 'Plan changed',
+    changed: 'Plan changed',
     downgradeTitle: 'Switch to Free?', downgradeText: 'You will lose gallery downloads, hiding packs and HD textures, and the daily limit drops back to 2 packs.', downgradeConfirm: 'Yes, switch to Free',
   },
   welcome: {
@@ -87,7 +87,6 @@ export const en: typeof ru = {
     pwHint: 'At least {pw} characters: letters and digits',
     show: 'Show password', hide: 'Hide password',
     submitLogin: 'Log in', submitRegister: 'Create account',
-    note: 'Your account is stored on this computer. Cloud sync is planned.',
     welcome: 'Welcome, {name}!',
     errors: {
       nickLength: 'Nickname must be {min}–{max} characters', nickChars: 'Only letters, digits and _ . - (not repeated), no spaces',
@@ -214,7 +213,6 @@ export const en: typeof ru = {
     needLogin: 'Log in to download packs from the gallery.', needPro: 'Downloading packs from the gallery is available on Pro.',
     empty: 'Nothing published yet.',
     nothing: 'Nothing found.', downloaded: 'Pack “{name}” downloaded', texturesTitle: 'Pack textures', published: 'Published {time}',
-    localNote: 'For now the gallery is stored on this computer. Once the server is connected, packs from every player will appear here.',
     noPreview: 'No preview',
   },
   consent: {

@@ -105,7 +105,6 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
           {mode === 'login' ? t('auth.submitLogin') : t('auth.submitRegister')}
         </button>
       </form>
-      <p className="faint auth-note">{t('auth.note')}</p>
     </Modal>
   );
 }
