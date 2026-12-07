@@ -18,6 +18,8 @@ const HANDLED = new Set(['subscription.created', 'subscription.updated', 'subscr
 /** статусы подписки, при которых действует Pro; past_due (неуплата), paused, canceled → Free */
 const PRO_STATUSES = new Set(['active', 'trialing']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** та же цена, что в src/lib/paddle.ts RESET_PRICE_ID — разовая покупка «сбросить дневной лимит» */
+const RESET_PRICE_ID = 'pri_01m98ynjgfpf81vz83zsahksam';
 
 const enc = new TextEncoder();
 
@@ -63,6 +65,7 @@ interface PaddleEvent {
     customer_id?: string | null;
     subscription_id?: string | null;
     custom_data?: Record<string, unknown> | null;
+    items?: { price?: { id?: string } }[];
   };
 }
 
@@ -86,10 +89,30 @@ Deno.serve(async (req) => {
   const d = event.data;
   const isTxn = event.event_type === 'transaction.completed';
   const subscriptionId = isTxn ? d.subscription_id : d.id;
-  // разовые покупки (не подписка) тариф не меняют
-  if (!subscriptionId) return json(200, { ignored: 'not_a_subscription' });
-
   const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+  // Разовая покупка (не подписка): сейчас единственная — сброс дневного лимита.
+  // Привязываемся к реально оплаченной цене (d.items), а не к custom_data.purpose —
+  // клиент перед оплатой может прислать что угодно, items приходят от самого Paddle.
+  if (isTxn && !subscriptionId) {
+    const boughtReset = (d.items ?? []).some((it) => it.price?.id === RESET_PRICE_ID);
+    if (!boughtReset) return json(200, { ignored: 'not_a_subscription' });
+
+    const cd = d.custom_data ?? {};
+    const claimed = String(cd.userId ?? cd.user_id ?? '');
+    const resetUserId = UUID_RE.test(claimed) ? claimed : '';
+    if (!resetUserId) {
+      console.warn('paddle-webhook: quota reset with no user', event.event_id);
+      return json(200, { ignored: 'no_user' });
+    }
+    // current_date на стороне Postgres — в UTC (как и todayKey() на клиенте, см. src/lib/auth.ts)
+    const day = new Date().toISOString().slice(0, 10);
+    const { error } = await db.from('daily_quota')
+      .upsert({ user_id: resetUserId, day, created: 0 }, { onConflict: 'user_id,day' });
+    if (error) { console.error(error); return json(500, { error: 'db_write' }); }
+    return json(200, { ok: true, reset: true });
+  }
+  if (!subscriptionId) return json(200, { ignored: 'not_a_subscription' });
 
   // Пользователь — только по custom_data из checkout (userId передаёт клиент), не по email.
   // Запасной путь — уже сохранённый ID подписки (на случай события без custom_data).

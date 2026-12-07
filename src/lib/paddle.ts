@@ -8,6 +8,10 @@ import { CheckoutEventNames, initializePaddle, type Environments, type Paddle } 
 
 const ENVS: Environments[] = ['sandbox', 'production'];
 
+/** Разовая покупка «сбросить дневной лимит» — sandbox ID. Поменять на live после каталога в Live. */
+export const RESET_PRICE_ID = 'pri_01m98ynjgfpf81vz83zsahksam';
+// const RESET_PRICE_ID = 'pri_…live…';
+
 /** Окружение и токен из .env. Не угадываем молча: без них — громкая ошибка. */
 export function paddleConfig(): { environment: Environments; token: string } {
   const environment = import.meta.env.VITE_PADDLE_ENV as Environments | undefined;
@@ -36,9 +40,15 @@ export function getPaddle(): Promise<Paddle> {
         if (event.name === CheckoutEventNames.CHECKOUT_COMPLETED) {
           // Приложение работает через HashRouter (и из file:// в Electron),
           // поэтому успех обрабатываем событием, а не settings.successUrl.
-          sessionStorage.setItem('rpm.checkout.completed', event.data?.transaction_id ?? '1');
           ready?.Checkout.close();
-          window.location.hash = '#/welcome';
+          const purpose = (event.data?.custom_data as { purpose?: string } | undefined)?.purpose;
+          if (purpose === 'quota_reset') {
+            // разовая покупка — остаёмся на месте, LimitModal сам дожидается вебхука
+            sessionStorage.setItem('rpm.quota_reset.completed', event.data?.transaction_id ?? '1');
+          } else {
+            sessionStorage.setItem('rpm.checkout.completed', event.data?.transaction_id ?? '1');
+            window.location.hash = '#/welcome';
+          }
         }
       },
     });
@@ -61,6 +71,17 @@ export async function openCheckout(priceId: string, user?: { id: string; email: 
     ...(user?.email ? { customer: { email: user.email } } : {}),
     // по userId вебхук сможет найти профиль и выдать тариф
     ...(user?.id ? { customData: { userId: user.id } } : {}),
+    settings: { displayMode: 'overlay', variant: 'one-page' },
+  });
+}
+
+/** Открыть оплату разового сброса дневного лимита. Реальный сброс — только по вебхуку. */
+export async function openResetCheckout(user: { id: string; email: string }) {
+  const paddle = await getPaddle();
+  paddle.Checkout.open({
+    items: [{ priceId: RESET_PRICE_ID, quantity: 1 }],
+    customer: { email: user.email },
+    customData: { userId: user.id, purpose: 'quota_reset' },
     settings: { displayMode: 'overlay', variant: 'one-page' },
   });
 }

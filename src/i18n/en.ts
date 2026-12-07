@@ -71,7 +71,8 @@ export const en: typeof ru = {
   limits: {
     title: 'Daily limit', used: 'You’ve created {used} of {max} today.',
     resetText: 'Wait until midnight or reset the counter — you’ll be back at 0 of {max}.',
-    reset: 'Reset limit — {price}', resetDone: 'Limit reset (demo — payments aren’t connected yet)',
+    reset: 'Reset limit — {price}', resetDone: 'Limit reset',
+    resetProcessing: 'Payment received, resetting your limit…', resetSlow: 'The server is taking a while — the counter will update on its own shortly.',
     orPro: 'Or go Pro — 10 packs a day.', seePro: 'Pricing', wait: 'I’ll wait',
     today: 'Today: {used} of {max}',
     reachedFree: 'The free plan lets you create 2 resource packs per day. Come back tomorrow, or go Pro for 10 packs a day.',

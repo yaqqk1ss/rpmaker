@@ -319,10 +319,6 @@ export function recordCreate(userId: string) {
   if (quotaCache && quotaCache.userId === userId && quotaCache.day === todayKey()) quotaCache.created++;
   else quotaCache = { userId, day: todayKey(), created: 1 };
 }
-/** Сброс лимита за RESET_PRICE: счётчик снова 0 из N. Оплата пока не подключена — демо-режим, как и раньше.
- *  Идёт через RPC (не прямую запись в daily_quota) — иначе можно было бы самому выставить себе
- *  отрицательный счётчик и обойти лимит, см. server/supabase_schema.sql. */
-export function resetQuota(userId: string) {
-  quotaCache = { userId, day: todayKey(), created: 0 };
-  supabase.rpc('self_reset_quota').then();
-}
+/** Сброс лимита за RESET_PRICE — только через оплату Paddle (см. lib/paddle.ts openResetCheckout
+ *  и supabase/functions/paddle-webhook). Клиент не может обнулить daily_quota сам: прямая запись
+ *  запрещена RLS, а self_reset_quota() вызывается только сервисным ключом из вебхука. */

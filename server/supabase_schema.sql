@@ -201,6 +201,10 @@ begin
   on conflict (user_id, day) do update set created = 0;
 end;
 $$;
+-- Сброс лимита — платная разовая покупка Paddle (supabase/functions/paddle-webhook пишет в
+-- daily_quota сервисным ключом напрямую). Клиенту эту функцию вызывать нельзя — иначе бесплатный
+-- обход лимита.
+revoke execute on function public.self_reset_quota() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Паки. textures/sounds/screenshots/extra/origin — jsonb с той же формой, что и
