@@ -10,7 +10,42 @@
          *.paddle.com — Paddle.js грузит свой реальный скрипт с cdn.paddle.com во время выполнения
          (см. src/lib/paddle.ts) и рисует окно оплаты в iframe со своего домена. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.paddle.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; font-src 'self' data: https://*.paddle.com; script-src 'self' 'wasm-unsafe-eval' https://*.paddle.com; frame-src https://*.paddle.com; connect-src 'self' ws://localhost:5173 http://localhost:5173 https://*.supabase.co wss://*.supabase.co https://*.paddle.com" />
-    <title>RPMaker</title>
+
+    <title>RPMaker — редактор ресурспаков Minecraft</title>
+    <meta name="description" content="RPMaker — приложение для Windows: рисуй текстуры, собирай и публикуй ресурспаки Minecraft Java Edition. Пиксель-арт редактор, галерея паков, без знания форматов файлов." />
+    <link rel="canonical" href="https://rpmaker-woad.vercel.app/" />
+    <meta name="theme-color" content="#101217" />
+
+    <!-- Логотип: favicon у вкладки/в поиске Google и иконка приложения (build/icon.png) — один файл. -->
+    <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+
+    <!-- Open Graph / Twitter — превью при расшаривании ссылки (чаты, соцсети, иногда сниппет в поиске) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RPMaker" />
+    <meta property="og:title" content="RPMaker — редактор ресурспаков Minecraft" />
+    <meta property="og:description" content="Рисуй текстуры, собирай и публикуй ресурспаки Minecraft Java Edition — приложение для Windows." />
+    <meta property="og:image" content="https://rpmaker-woad.vercel.app/favicon.png" />
+    <meta property="og:url" content="https://rpmaker-woad.vercel.app/" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="RPMaker — редактор ресурспаков Minecraft" />
+    <meta name="twitter:description" content="Рисуй текстуры, собирай и публикуй ресурспаки Minecraft Java Edition — приложение для Windows." />
+    <meta name="twitter:image" content="https://rpmaker-woad.vercel.app/favicon.png" />
+
+    <!-- JSON-LD: логотип организации для карточки в поиске Google (требует квадратную картинку ≥112×112 — есть, 256×256) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "RPMaker",
+        "url": "https://rpmaker-woad.vercel.app/",
+        "image": "https://rpmaker-woad.vercel.app/favicon.png",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Windows",
+        "description": "Приложение для Windows: рисуй текстуры, собирай и публикуй ресурспаки Minecraft Java Edition."
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

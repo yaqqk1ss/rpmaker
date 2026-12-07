@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rpmaker-woad.vercel.app/sitemap.xml
