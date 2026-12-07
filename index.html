@@ -9,7 +9,7 @@
          wss:// — для auto-refresh токена и будущего Realtime.
          *.paddle.com — Paddle.js грузит свой реальный скрипт с cdn.paddle.com во время выполнения
          (см. src/lib/paddle.ts) и рисует окно оплаты в iframe со своего домена. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.paddle.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval' https://*.paddle.com; frame-src https://*.paddle.com; connect-src 'self' ws://localhost:5173 http://localhost:5173 https://*.supabase.co wss://*.supabase.co https://*.paddle.com" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.paddle.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; font-src 'self' data: https://*.paddle.com; script-src 'self' 'wasm-unsafe-eval' https://*.paddle.com; frame-src https://*.paddle.com; connect-src 'self' ws://localhost:5173 http://localhost:5173 https://*.supabase.co wss://*.supabase.co https://*.paddle.com" />
     <title>RPMaker</title>
   </head>
   <body>

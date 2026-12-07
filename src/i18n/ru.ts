@@ -29,7 +29,7 @@ export const ru = {
     helloUser: 'С возвращением, {name}!',
     h1a: 'Рисуй текстуры.', h1b: 'Собирай свой', h1c: 'ресурспак.',
     lead: 'RPMaker — редактор ресурспаков для Minecraft. Выбери блок или предмет, перерисуй его по пикселям и получи готовый .zip, который сразу работает в игре.',
-    ctaStart: 'Начать бесплатно', ctaOpen: 'Открыть мои паки', ctaGallery: 'Смотреть галерею',
+    ctaStart: 'Начать бесплатно', ctaOpen: 'Открыть мои паки', ctaGallery: 'Смотреть галерею', ctaDownload: 'Скачать для Windows',
     factVersions: 'версий Java', factTextures: 'текстур в игре', factExport: 'экспорт в .zip', factExportVal: '1 клик',
     hintBrush: 'кисть', hintFill: 'заливка', hintPicker: 'пипетка',
     featuresTitle: 'Что умеет RPMaker',

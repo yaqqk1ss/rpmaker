@@ -11,11 +11,15 @@ import { LangSwitch } from '../components/LangSwitch';
 import { toast } from '../components/Toast';
 import { useAuth } from '../lib/auth';
 import { openCheckout } from '../lib/paddle';
+import { isDesktop } from '../lib/platform';
 import { OLDEST_VERSION, useVersions } from '../lib/versions';
 import { useT } from '../i18n';
 import './Landing.css';
 
 const FEATURE_ICONS = [Brush, Layers, GitBranch, PackageOpen, Images, Download];
+/** Публичный сайт (не внутри Electron) — только витрина: без входа, оформление тарифа ведёт к скачиванию */
+const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker/releases/latest';
+const goDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener');
 
 const rise = {
   hidden: { opacity: 0, y: 26 },
@@ -49,9 +53,13 @@ export function Landing() {
           <a href="#pricing" onClick={(e) => { e.preventDefault(); scrollTo('pricing'); }}>{t('nav.pricing')}</a>
           <a href="#/gallery" onClick={(e) => { e.preventDefault(); navigate('/gallery'); }}>{t('nav.gallery')}</a>
           <LangSwitch />
-          {user
-            ? <button className="btn btn-primary btn-sm" onClick={() => navigate('/profile')}>{t('nav.myProfile')} <ArrowRight /></button>
-            : <button className="btn btn-ghost btn-sm" onClick={() => setAuth('login')}><LogIn /> {t('nav.login')}</button>}
+          {!isDesktop ? (
+            <button className="btn btn-primary btn-sm" onClick={goDownload}><Download /> {t('landing.ctaDownload')}</button>
+          ) : user ? (
+            <button className="btn btn-primary btn-sm" onClick={() => navigate('/profile')}>{t('nav.myProfile')} <ArrowRight /></button>
+          ) : (
+            <button className="btn btn-ghost btn-sm" onClick={() => setAuth('login')}><LogIn /> {t('nav.login')}</button>
+          )}
         </div>
       </nav>
 
@@ -69,9 +77,13 @@ export function Landing() {
           </motion.h1>
           <motion.p className="hero-lead muted" variants={rise} custom={3}>{t('landing.lead')}</motion.p>
           <motion.div className="hero-cta" variants={rise} custom={4}>
-            <button className="btn btn-primary btn-lg" onClick={() => (user ? navigate('/profile') : setAuth('register'))}>
-              {user ? t('landing.ctaOpen') : t('landing.ctaStart')} <ArrowRight />
-            </button>
+            {!isDesktop ? (
+              <button className="btn btn-primary btn-lg" onClick={goDownload}><Download /> {t('landing.ctaDownload')}</button>
+            ) : (
+              <button className="btn btn-primary btn-lg" onClick={() => (user ? navigate('/profile') : setAuth('register'))}>
+                {user ? t('landing.ctaOpen') : t('landing.ctaStart')} <ArrowRight />
+              </button>
+            )}
             <button className="btn btn-ghost btn-lg" onClick={() => navigate('/gallery')}>{t('landing.ctaGallery')}</button>
           </motion.div>
           <motion.ul className="hero-facts" variants={rise} custom={5}>
@@ -127,8 +139,13 @@ export function Landing() {
         <h2 className="h-pixel sec-title">{t('landing.pricingTitle')}</h2>
         <p className="muted sec-sub">{t('landing.pricingSub')}</p>
         <PricingCards current={user?.plan}
-          onNeedAuth={(priceId) => { setAfterAuth(priceId); setAuth('register'); }}
+          onNeedAuth={(priceId) => {
+            // на публичном сайте входа нет вообще — оформление тарифа начинается со скачивания приложения
+            if (!isDesktop) { goDownload(); return; }
+            setAfterAuth(priceId); setAuth('register');
+          }}
           onChooseFree={async () => {
+            if (!isDesktop) { goDownload(); return; }
             if (!user) { setAfterAuth(null); setAuth('register'); return; }
             if (user.plan === 'free') return;
             // понижение с Pro до Free — не делаем молча, это реальная потеря возможностей
@@ -157,7 +174,11 @@ export function Landing() {
               <h2 className="h-pixel">{t('landing.finalTitle')}</h2>
               <p className="muted">{t('landing.finalText')}</p>
             </div>
-            <button className="btn btn-primary btn-lg" onClick={() => setAuth('login')}><LogIn /> {t('nav.login')}</button>
+            {!isDesktop ? (
+              <button className="btn btn-primary btn-lg" onClick={goDownload}><Download /> {t('landing.ctaDownload')}</button>
+            ) : (
+              <button className="btn btn-primary btn-lg" onClick={() => setAuth('login')}><LogIn /> {t('nav.login')}</button>
+            )}
           </motion.div>
         </section>
       )}

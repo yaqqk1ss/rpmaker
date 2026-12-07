@@ -31,7 +31,7 @@ export const en: typeof ru = {
     helloUser: 'Welcome back, {name}!',
     h1a: 'Paint textures.', h1b: 'Build your own', h1c: 'resource pack.',
     lead: 'RPMaker is a resource pack editor for Minecraft. Pick a block or an item, repaint it pixel by pixel and get a ready-to-use .zip that works in the game right away.',
-    ctaStart: 'Start for free', ctaOpen: 'Open my packs', ctaGallery: 'Browse the gallery',
+    ctaStart: 'Start for free', ctaOpen: 'Open my packs', ctaGallery: 'Browse the gallery', ctaDownload: 'Download for Windows',
     factVersions: 'Java versions', factTextures: 'game textures', factExport: 'export to .zip', factExportVal: '1 click',
     hintBrush: 'brush', hintFill: 'fill', hintPicker: 'picker',
     featuresTitle: 'What RPMaker can do',
