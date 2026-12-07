@@ -183,8 +183,8 @@ export const authApi = {
       next.avatar = patch.avatar;
     }
     if (patch.plan !== undefined) {
-      // Оплата пока не подключена — тариф переключается в демо-режиме через одну явную RPC
-      // (self_set_plan), а не прямой записью в таблицу — см. ответ в чате про единственную «лазейку»
+      // Клиент может только перейти на Free (RPC self_set_plan). Pro выдаёт вебхук Paddle
+      // на сервере (supabase/functions/paddle-webhook) — с клиента 'pro' отклоняется.
       const { error } = await supabase.rpc('self_set_plan', { p_plan: patch.plan });
       if (error) throw new AuthError('form', 'generic');
     }

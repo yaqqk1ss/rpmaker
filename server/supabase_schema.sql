@@ -73,8 +73,14 @@ create table public.profiles (
   consent_terms_version text not null default '',
   consent_marketing    boolean not null default false,
   consent_marketing_at bigint,
-  created_at           bigint not null
+  created_at           bigint not null,
+  -- Paddle (заполняет только вебхук supabase/functions/paddle-webhook)
+  paddle_customer_id         text,
+  paddle_subscription_id     text,
+  paddle_subscription_status text,
+  paddle_updated_at          timestamptz
 );
+create index profiles_paddle_subscription_idx on public.profiles (paddle_subscription_id);
 
 -- автосоздание профиля сразу после регистрации в auth.users (имя — из
 -- supabase.auth.signUp({ options: { data: { name } } }) на клиенте, уже
@@ -117,17 +123,17 @@ create view public.public_profiles as
 grant select on public.public_profiles to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Демо-переключение тарифа (оплата пока не подключена — ровно то же поведение,
--- что было в localStorage-версии). Единственная лазейка «читерства», и она
--- видна с первого взгляда в одном месте — см. объяснение в чате.
+-- Самостоятельная смена тарифа — только понижение до Free. Pro включает
+-- вебхук Paddle (supabase/functions/paddle-webhook) по оплаченной подписке.
 -- ---------------------------------------------------------------------------
 create or replace function public.self_set_plan(p_plan text)
 returns void
 language plpgsql security definer set search_path = public
 as $$
 begin
-  if p_plan not in ('free', 'pro') then raise exception 'bad_plan'; end if;
-  update public.profiles set plan = p_plan where id = auth.uid();
+  -- Pro выдаёт только вебхук Paddle (service-role); клиент может лишь перейти на Free
+  if p_plan <> 'free' then raise exception 'plan_is_managed_by_billing'; end if;
+  update public.profiles set plan = 'free' where id = auth.uid();
 end;
 $$;
 

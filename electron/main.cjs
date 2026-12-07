@@ -7,6 +7,10 @@ const crypto = require('node:crypto');
 const JSZip = require('jszip');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+// Собранный интерфейс грузится с настоящего https-домена (не file://) — он нужен Paddle для
+// domain approval (оплата в Live требует проверенный сайт, см. чат) и заодно это та же страница
+// с ценами, что видит Paddle при проверке. ПОМЕНЯЙ на свой домен после деплоя на Vercel.
+const PROD_URL = 'https://rpmaker-woad.vercel.app';
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const TEX_PREFIX = 'assets/minecraft/textures/';
 
@@ -37,17 +41,30 @@ function createWindow() {
   // Chromium показывает всплывающую подсказку с полным file:// путём до index.html на диске
   // пользователя — технический мусор, который ничего не даёт в приложении без адресной строки
   win.webContents.on('update-target-url', (e) => e.preventDefault());
-  // переход в самом окне разрешён только на собственные экраны приложения (file:// в сборке,
-  // dev-сервер при разработке) — попытка перейти на внешний адрес открывается в системном
-  // браузере, а не внутри приложения
+  // переход в самом окне разрешён только на собственные экраны приложения (наш https-домен
+  // в сборке, dev-сервер при разработке) — попытка перейти на внешний адрес открывается в
+  // системном браузере, а не внутри приложения
   win.webContents.on('will-navigate', (e, url) => {
-    const ownOrigin = DEV_URL && new URL(url).origin === new URL(DEV_URL).origin;
-    if (ownOrigin || (!DEV_URL && url.startsWith('file://'))) return;
+    const base = DEV_URL ?? PROD_URL;
+    if (new URL(url).origin === new URL(base).origin) return;
     e.preventDefault();
     if (/^https?:/.test(url)) shell.openExternal(url);
   });
-  if (DEV_URL) win.loadURL(DEV_URL);
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  // нет сети — без этого окно останется пустым без единой подсказки, что происходит.
+  // isMainFrame важен: иначе сюда же попадёт и сбой загрузки чужого iframe (например, Paddle)
+  const base = DEV_URL ?? PROD_URL;
+  win.webContents.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return; // -3 = ERR_ABORTED, обычно просто быстрый переход
+    win.loadURL(
+      'data:text/html,' + encodeURIComponent(
+        `<body style="background:#101217;color:#eee;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+          <div style="text-align:center"><p>Нет подключения к интернету (${desc}).</p>
+          <button onclick="location.href=${JSON.stringify(base)}" style="padding:8px 16px;cursor:pointer">Повторить</button></div>
+        </body>`,
+      ),
+    );
+  });
+  win.loadURL(base);
 }
 
 /* ---------- Окно ---------- */

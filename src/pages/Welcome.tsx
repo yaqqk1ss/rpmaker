@@ -1,29 +1,52 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Crown } from 'lucide-react';
+import { Crown, Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePacks } from '../lib/packs';
 import { useT } from '../i18n';
 
-/** Сюда приложение переходит после события checkout.completed от Paddle. */
+const POLL_MS = 2000;
+const POLL_MAX = 30; // ~1 минута
+
+/**
+ * Сюда приложение переходит после события checkout.completed от Paddle.
+ * Тариф здесь НЕ меняется: Pro ставит вебхук на сервере. Страница лишь
+ * перечитывает профиль, пока вебхук не отработает.
+ */
 export function Welcome() {
   const t = useT();
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
   const [paid] = useState(() => !!sessionStorage.getItem('rpm.checkout.completed'));
+  const [slow, setSlow] = useState(false);
+  const isPro = user?.plan === 'pro';
 
   useEffect(() => {
-    if (!paid || !user || user.plan === 'pro') return;
-    sessionStorage.removeItem('rpm.checkout.completed');
-    // ВРЕМЕННО: тариф включается с клиента, как и в прежнем демо-режиме.
-    // Надёжно — выдавать Pro из вебхука Paddle (subscription.activated) на сервере,
-    // по customData.userId, и убрать self_set_plan из схемы Supabase.
-    useAuth.getState().update({ plan: 'pro' }).then(() => usePacks.getState().resync());
-  }, [paid, user]);
+    if (!paid || !user || isPro) return;
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries++;
+      await useAuth.getState().update({}).catch(() => {}); // пустой патч = перечитать профиль
+      if (useAuth.getState().user?.plan === 'pro') {
+        clearInterval(timer);
+        sessionStorage.removeItem('rpm.checkout.completed');
+        usePacks.getState().resync(); // публичность паков зависит от тарифа
+      } else if (tries >= POLL_MAX) {
+        clearInterval(timer);
+        setSlow(true);
+      }
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [paid, user?.id, isPro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="land-section" style={{ textAlign: 'center', maxWidth: 560, margin: '80px auto' }}>
-      {paid ? (
+      {!paid ? (
+        <>
+          <p className="muted">{t('welcome.noPayment')}</p>
+          <button className="btn btn-ghost" onClick={() => navigate('/')}>{t('welcome.back')}</button>
+        </>
+      ) : isPro ? (
         <>
           <h1 className="h-pixel"><Crown style={{ color: 'var(--gold)' }} /> {t('welcome.title')}</h1>
           <p className="muted">{t('welcome.text')}</p>
@@ -31,8 +54,8 @@ export function Welcome() {
         </>
       ) : (
         <>
-          <p className="muted">{t('welcome.noPayment')}</p>
-          <button className="btn btn-ghost" onClick={() => navigate('/')}>{t('welcome.back')}</button>
+          <p className="muted">{slow ? t('welcome.slow') : <><Loader2 className="spin" /> {t('welcome.activating')}</>}</p>
+          {slow && <button className="btn btn-ghost" onClick={() => navigate('/profile')}>{t('welcome.cta')}</button>}
         </>
       )}
     </section>

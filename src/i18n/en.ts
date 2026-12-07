@@ -65,7 +65,7 @@ export const en: typeof ru = {
     downgradeTitle: 'Switch to Free?', downgradeText: 'You will lose gallery downloads, hiding packs and HD textures, and the daily limit drops back to 2 packs.', downgradeConfirm: 'Yes, switch to Free',
   },
   welcome: {
-    title: 'Welcome to Pro!', text: 'Payment received. Thanks for supporting RPMaker — your Pro features are ready.', cta: 'Go to my profile',
+    title: 'Welcome to Pro!', activating: 'Payment received — activating Pro…', slow: 'Payment received. Pro will switch on within a few minutes — you can keep working.', text: 'Payment received. Thanks for supporting RPMaker — your Pro features are ready.', cta: 'Go to my profile',
     noPayment: 'Nothing to see here yet — this page opens after a successful payment.', back: 'Back to pricing',
   },
   limits: {
