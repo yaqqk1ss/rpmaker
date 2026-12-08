@@ -231,7 +231,6 @@ export const uk: typeof ru = {
     needLogin: 'Увійди в акаунт, щоб завантажувати паки з галереї.', needPro: 'Завантаження паків з галереї доступне на тарифі Pro.',
     empty: 'Поки ніхто нічого не опублікував.',
     nothing: 'Нічого не знайдено.', downloaded: 'Пак «{name}» завантажено', texturesTitle: 'Текстури паку', published: 'Опубліковано {time}',
-    noPreview: 'Немає прев’ю',
     following: 'Підписки', nothingFollowing: 'Поки немає паків від тих, на кого ти підписаний(а).',
   },
   consent: {

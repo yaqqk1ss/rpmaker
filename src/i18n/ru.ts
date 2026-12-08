@@ -229,7 +229,6 @@ export const ru = {
     needLogin: 'Войди в аккаунт, чтобы скачивать паки из галереи.', needPro: 'Скачивание паков из галереи доступно на тарифе Pro.',
     empty: 'Пока никто ничего не опубликовал.',
     nothing: 'Ничего не нашлось.', downloaded: 'Пак «{name}» скачан', texturesTitle: 'Текстуры пака', published: 'Опубликован {time}',
-    noPreview: 'Нет превью',
     following: 'Подписки', nothingFollowing: 'Пока нет паков от тех, на кого ты подписан(а).',
   },
   consent: {

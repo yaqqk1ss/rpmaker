@@ -231,7 +231,6 @@ export const en: typeof ru = {
     needLogin: 'Log in to download packs from the gallery.', needPro: 'Downloading packs from the gallery is available on Pro.',
     empty: 'Nothing published yet.',
     nothing: 'Nothing found.', downloaded: 'Pack “{name}” downloaded', texturesTitle: 'Pack textures', published: 'Published {time}',
-    noPreview: 'No preview',
     following: 'Following', nothingFollowing: 'No packs yet from the authors you follow.',
   },
   consent: {

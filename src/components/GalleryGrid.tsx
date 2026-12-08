@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, ImageOff, Loader2 } from 'lucide-react';
+import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, Loader2 } from 'lucide-react';
 import { AuthModal } from './AuthModal';
 import { UpgradeModal } from './UpgradeModal';
 import { Avatar } from './Avatar';
+import { PackThumb } from './PackThumb';
 import { toast } from './Toast';
 import { RatingChip } from './Stars';
 import { useAuth } from '../lib/auth';
@@ -21,19 +22,18 @@ export const asPack = (g: GalleryPack): Pack => ({
 });
 
 /**
- * Публичное превью пака: одобренный модератором скриншот автора вместо автогенерации.
- * Пока скриншота нет или он ждёт/не прошёл проверку — заглушка (не сам мозаичный рендер паков).
+ * Публичное превью пака: одобренный модератором скриншот автора, иначе — свой собственный рендер
+ * (иконка пака/мозаика из текстур, как PackThumb в профиле), а не голая заглушка "нет превью".
  */
 export function GalleryThumb({ g, size = 'card' }: { g: GalleryPack; size?: 'card' | 'sm' }) {
-  const t = useT();
   const shot = previewShot(g);
-  return (
-    <div className={`pack-thumb checker pack-thumb-${size}`}>
-      {shot
-        ? <img src={shot} alt="" className="pack-thumb-shot" draggable={false} />
-        : <div className="pack-thumb-empty pack-thumb-noshot"><ImageOff size={size === 'sm' ? 28 : 40} /><span>{t('gallery.noPreview')}</span></div>}
-    </div>
-  );
+  return shot
+    ? (
+      <div className={`pack-thumb checker pack-thumb-${size}`}>
+        <img src={shot} alt="" className="pack-thumb-shot" draggable={false} />
+      </div>
+    )
+    : <PackThumb pack={asPack(g)} size={size} />;
 }
 
 /** Заглушка карточек на время первой загрузки (нет ни кэша, ни ответа сервера) — чтобы

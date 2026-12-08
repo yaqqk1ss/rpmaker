@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Crown, Download, Eye, Lock, BookmarkPlus, BookmarkCheck, PackageX } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
@@ -20,6 +21,8 @@ import './Profile.css';
 import './Gallery.css';
 
 const seenKey = (id: string) => `rpm.viewed.${id}`;
+/** Кэш страницы пака (IndexedDB) — показать данные мгновенно, пока грузится свежая версия */
+const packCacheKey = (id: string) => `rpm.pack.cache.${id}`;
 
 /** Страница самого пака — отдельная ссылка на него (её можно будет отправить другому игроку) */
 export function PackView() {
@@ -33,8 +36,25 @@ export function PackView() {
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
 
-  const load = useCallback(() => { if (id) galleryApi.get(id, useAuth.getState().user?.id).then(setPack); }, [id]);
-  useEffect(() => { setPack(undefined); load(); }, [load]);
+  const load = useCallback(() => {
+    if (!id) return;
+    galleryApi.get(id, useAuth.getState().user?.id).then((fresh) => {
+      setPack(fresh);
+      idbSet(packCacheKey(id), fresh).catch(() => {});
+    });
+  }, [id]);
+  useEffect(() => {
+    if (!id) return;
+    setPack(undefined);
+    // закэшированные данные показываем сразу — но не позже свежих, если те успели раньше
+    let freshLoaded = false;
+    idbGet<GalleryPack | null>(packCacheKey(id)).then((cached) => { if (cached !== undefined && !freshLoaded) setPack(cached); }).catch(() => {});
+    galleryApi.get(id, useAuth.getState().user?.id).then((fresh) => {
+      freshLoaded = true;
+      setPack(fresh);
+      idbSet(packCacheKey(id), fresh).catch(() => {});
+    });
+  }, [id]);
   useEffect(() => { if (user) usePacks.getState().load(user.id); }, [user]);
 
   // просмотр страницы пака считается один раз за сессию приложения
