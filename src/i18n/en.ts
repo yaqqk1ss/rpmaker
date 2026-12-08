@@ -112,6 +112,7 @@ export const en: typeof ru = {
     locked: 'Download only', lockedHint: 'Saved over the daily limit. Unlocking uses 1 slot of your limit.',
     unlock: 'Unlock', unlocked: 'Pack unlocked — you can edit it now', copyOf: 'from gallery · {author}',
     memberSince: 'member since {date}', planFree: 'Starter', planPro: 'Pro',
+    manageSubscription: 'Manage subscription', manageSubscriptionError: 'Could not open subscription management — try again shortly',
     lastEdit: 'last edit', changeAvatar: 'Change profile photo', changeName: 'Change name', name: 'Name',
     avatarUpdated: 'Profile photo updated', nameSaved: 'Name saved',
     avatarBad: 'Could not load the photo — try a PNG, JPEG, WEBP or GIF up to 10 MB',

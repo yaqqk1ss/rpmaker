@@ -77,9 +77,10 @@ export function PackView() {
     if (!user) return needLogin();
     if (!canDownload) return setUpgrade(t('gallery.needPro'));
     if (await exportPack(asPack(pack), t('gallery.download'))) {
-      await galleryApi.countDownload(pack.id);
-      load();
       toast(t('gallery.downloaded', { name: pack.name }));
+      // счётчик скачиваний — не ждём его, файл уже сохранён, тост уже показан
+      setPack((p) => (p ? { ...p, downloads: p.downloads + 1 } : p));
+      galleryApi.countDownload(pack.id).then(load);
     }
   }
   async function save() {
@@ -93,8 +94,22 @@ export function PackView() {
   async function rate(stars: number) {
     if (!pack) return;
     if (!user) return needLogin();
-    try { await galleryApi.rate(pack.id, user.id, stars); load(); toast(stars ? t('rating.thanks') : t('rating.removed')); }
-    catch { toast(t('rating.ownPack'), 'err'); }
+    const prev = pack;
+    // звёзды и средний балл — сразу на экране, не дожидаясь ответа сервера (иначе пока идёт
+    // запрос — а запросы к БД у нас не быстрые — кажется, что клик не сработал секунд 5)
+    const { avg, count } = prev.rating ?? { avg: 0, count: 0 };
+    const wasMine = prev.mine ?? 0;
+    const nextCount = count + (wasMine ? -1 : 0) + (stars ? 1 : 0);
+    const nextAvg = nextCount ? (avg * count - wasMine + stars) / nextCount : 0;
+    setPack({ ...prev, rating: { avg: nextAvg, count: nextCount }, mine: stars || undefined });
+    try {
+      await galleryApi.rate(pack.id, user.id, stars);
+      toast(stars ? t('rating.thanks') : t('rating.removed'));
+      load(); // тихо подтянуть точные цифры в фоне — кто-то ещё мог оценить тем временем
+    } catch {
+      setPack(prev); // сервер отклонил (например, свой пак) — откатываем превью
+      toast(t('rating.ownPack'), 'err');
+    }
   }
 
   return (

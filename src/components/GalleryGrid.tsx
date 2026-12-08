@@ -89,9 +89,9 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
     setPackBusy(g.id, true);
     try {
       if (await exportPack(asPack(g), t('gallery.download'))) {
-        await galleryApi.countDownload(g.id);
-        reload();
         toast(t('gallery.downloaded', { name: g.name }));
+        // счётчик скачиваний — в фоне, не держим кнопку с крутилкой ради него
+        galleryApi.countDownload(g.id).then(reload);
       }
     } finally { setPackBusy(g.id, false); }
   }

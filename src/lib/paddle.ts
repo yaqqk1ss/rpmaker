@@ -1,4 +1,5 @@
 import { CheckoutEventNames, initializePaddle, type Environments, type Paddle } from '@paddle/paddle-js';
+import { supabase } from './supabaseClient';
 
 /*
  * Paddle.js — цены (PricePreview) и оплата (Checkout overlay).
@@ -84,4 +85,13 @@ export async function openResetCheckout(user: { id: string; email: string }) {
     customData: { userId: user.id, purpose: 'quota_reset' },
     settings: { displayMode: 'overlay', variant: 'one-page' },
   });
+}
+
+/** Открыть Customer Portal Paddle (отмена подписки, смена способа оплаты, счета) — своего экрана
+ *  для этого не делаем, Paddle отдаёт готовую страницу. Ссылка одноразовая, минтится на каждый клик
+ *  серверной функцией (supabase/functions/paddle-portal) — секретный ключ Paddle в клиент не попадает. */
+export async function openCustomerPortal() {
+  const { data, error } = await supabase.functions.invoke<{ url?: string; error?: string }>('paddle-portal');
+  if (error || !data?.url) throw new Error(data?.error ?? 'portal_failed');
+  window.open(data.url, '_blank', 'noopener');
 }

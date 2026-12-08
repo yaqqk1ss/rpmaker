@@ -112,6 +112,7 @@ export const uk: typeof ru = {
     locked: 'Лише завантаження', lockedHint: 'Збережено понад денний ліміт. Розблокування займе 1 слот ліміту.',
     unlock: 'Розблокувати', unlocked: 'Пак розблоковано — можна редагувати', copyOf: 'з галереї · {author}',
     memberSince: 'з нами з {date}', planFree: 'Старт', planPro: 'Pro',
+    manageSubscription: 'Керування підпискою', manageSubscriptionError: 'Не вдалося відкрити керування підпискою — спробуй трохи пізніше',
     lastEdit: 'остання зміна', changeAvatar: 'Змінити фото профілю', changeName: 'Змінити ім’я', name: 'Ім’я',
     avatarUpdated: 'Фото профілю оновлено', nameSaved: 'Ім’я збережено',
     avatarBad: 'Не вдалося завантажити фото — спробуй PNG, JPEG, WEBP або GIF до 10 МБ',

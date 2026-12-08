@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera, Check, Copy, Crown, Download, Pencil, Plus, Search, Trash2, Layers, Clock, PackageOpen, X, Globe2, CalendarClock, Lock, LockOpen, EyeOff, ExternalLink,
+  Loader2, Settings2,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
@@ -15,6 +16,7 @@ import { AccountSettings } from '../components/AccountSettings';
 import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { AuthError, canCreate, createdToday, DAILY_LIMIT, NICK_MAX, NICK_MIN, PRO_PRICE, useAuth } from '../lib/auth';
+import { openCustomerPortal } from '../lib/paddle';
 import { exportPack, isVisible, Pack, usePacks } from '../lib/packs';
 import { cmpVersion } from '../lib/versions';
 import { scaleDataURL } from '../lib/textures';
@@ -41,6 +43,7 @@ export function Profile() {
   const [confirmDel, setConfirmDel] = useState<Pack | null>(null);
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [portalBusy, setPortalBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const versions = useMemo(() => Array.from(new Set(packs.map((p) => p.version))).sort((a, b) => cmpVersion(b, a)), [packs]);
@@ -100,6 +103,14 @@ export function Profile() {
     if (await exportPack(p)) toast(t('profile.saved', { name: p.name }));
   }
 
+  async function manageSubscription() {
+    if (portalBusy) return;
+    setPortalBusy(true);
+    try { await openCustomerPortal(); }
+    catch { toast(t('profile.manageSubscriptionError'), 'err'); }
+    finally { setPortalBusy(false); }
+  }
+
   const lastEdit = packs.length ? Math.max(...packs.map((p) => p.updatedAt)) : 0;
 
   return (
@@ -137,6 +148,11 @@ export function Profile() {
               {user.plan === 'pro'
                 ? <span className="chip chip-gold"><Crown /> {t('profile.planPro')}</span>
                 : <span className="chip">{t('profile.planFree')}</span>}
+              {user.plan === 'pro' && (
+                <button className="btn btn-ghost btn-sm" disabled={portalBusy} onClick={manageSubscription}>
+                  {portalBusy ? <Loader2 className="spin" /> : <Settings2 />} {t('profile.manageSubscription')}
+                </button>
+              )}
               <div className="limit" title={t('limits.today', { used, max: limit })}>
                 {Array.from({ length: limit }, (_, i) => <i key={i} className={i < used ? 'on' : ''} />)}
               </div>
