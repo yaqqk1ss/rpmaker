@@ -72,8 +72,8 @@ export async function checkNick(raw: string, exceptId?: string): Promise<{ value
   if (!NICK_RE.test(value) || /[_.-]{2,}/.test(value)) return { value, error: 'nickChars' };
   const sk = nickSkeleton(value);
   if (RESERVED.some((r) => sk === r || sk === r + 's' || /^(admin|moderator|support|rpmaker)/.test(sk))) return { value, error: 'nickReserved' };
-  const { data } = await supabase.from('public_profiles').select('id, name');
-  if ((data ?? []).some((u) => u.id !== exceptId && nickSkeleton(u.name) === sk)) return { value, error: 'nickTaken' };
+  const { data } = await supabase.rpc('get_public_profiles');
+  if ((data ?? []).some((u: { id: string; name: string }) => u.id !== exceptId && nickSkeleton(u.name) === sk)) return { value, error: 'nickTaken' };
   return { value };
 }
 
@@ -290,8 +290,8 @@ export const authApi = {
 
   /** Публичные данные любого игрока (для страницы профиля) — без почты */
   async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number } | null> {
-    const { data } = await supabase.from('public_profiles').select('*').eq('id', id)
-      .maybeSingle<{ id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number }>();
+    const { data: rows } = await supabase.rpc('get_public_profiles', { p_ids: [id] });
+    const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number } | undefined;
     if (!data || data.banned) return null;
     // роль/план администратора не хранятся отдельно для публичного среза — тут считаем «free»,
     // если это не захардкоженный ADMIN_EMAILS-аккаунт (его почта всё равно не раскрывается)

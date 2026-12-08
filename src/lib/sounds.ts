@@ -83,9 +83,13 @@ export function blobToDataURL(blob: Blob): Promise<string> {
 /** Ванильный .ogg по пути — тот же звук, что реально играет в игре (кэшируется, нужен Electron) */
 const vanillaSoundCache = new Map<string, Promise<string | null>>();
 export function readVanillaSound(version: string, path: string): Promise<string | null> {
-  if (!bridge) return Promise.resolve(null);
+  // bridge.vanilla.readSound появился позже остальных методов — в старой (ещё не пересобранной)
+  // версии инсталлятора preload его не экспортирует, и вызов упал бы с TypeError
+  if (!bridge || typeof bridge.vanilla.readSound !== 'function') return Promise.resolve(null);
   const key = `${version}:${path}`;
-  if (!vanillaSoundCache.has(key)) vanillaSoundCache.set(key, bridge.vanilla.readSound(version, path));
+  if (!vanillaSoundCache.has(key)) {
+    vanillaSoundCache.set(key, Promise.resolve(bridge.vanilla.readSound(version, path)).catch(() => null));
+  }
   return vanillaSoundCache.get(key)!;
 }
 

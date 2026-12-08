@@ -230,6 +230,7 @@ export const ru = {
     empty: 'Пока никто ничего не опубликовал.',
     nothing: 'Ничего не нашлось.', downloaded: 'Пак «{name}» скачан', texturesTitle: 'Текстуры пака', published: 'Опубликован {time}',
     noPreview: 'Нет превью',
+    following: 'Подписки', nothingFollowing: 'Пока нет паков от тех, на кого ты подписан(а).',
   },
   consent: {
     termsA: 'Я согласен(на) с', and: 'и', termsB: '.',

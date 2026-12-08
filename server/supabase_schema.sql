@@ -125,13 +125,22 @@ grant update (name, avatar, telegram, consent_terms_at, consent_terms_version, c
   on public.profiles to authenticated;
 
 -- Публичный, безопасный срез профиля — для публичной страницы игрока, галереи,
--- проверки занятости ника и т. п. Представление читает profiles с правами владельца
--- (создателя, обычно postgres), поэтому видно ВСЕХ пользователей, но лишь тех колонок,
--- что в SELECT ниже — почта и согласия сюда сознательно не включены.
+-- проверки занятости ника и т. п. security definer — функция всегда читает profiles
+-- от имени владельца функции, минуя RLS, поэтому видно ВСЕХ пользователей (а не только
+-- себя/админа, как через обычный select с RLS), но лишь те колонки, что в SELECT ниже —
+-- почта и согласия сюда сознательно не включены. p_ids = null — вернуть все профили
+-- (нужно для проверки занятости ника).
 drop view if exists public.public_profiles;
-create view public.public_profiles as
-  select id, name, avatar, plan, banned, created_at from public.profiles;
-grant select on public.public_profiles to anon, authenticated;
+drop function if exists public.get_public_profiles(uuid[]);
+create or replace function public.get_public_profiles(p_ids uuid[] default null)
+returns table (id uuid, name text, avatar text, plan text, banned boolean, created_at bigint)
+language sql security definer set search_path = public stable
+as $$
+  select id, name, avatar, plan, banned, created_at
+  from public.profiles
+  where p_ids is null or id = any(p_ids);
+$$;
+grant execute on function public.get_public_profiles(uuid[]) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Самостоятельная смена тарифа — только понижение до Free. Pro включает

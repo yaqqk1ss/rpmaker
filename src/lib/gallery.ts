@@ -68,7 +68,9 @@ function dbVisible(row: PackRow): boolean {
 
 async function authorsFor(ownerIds: string[]): Promise<Record<string, { name: string; avatar?: string }>> {
   if (!ownerIds.length) return {};
-  const { data } = await supabase.from('public_profiles').select('id,name,avatar').in('id', ownerIds);
+  // security definer RPC, а не select из view — читает профили в обход RLS,
+  // иначе чужие id (не свой и не админский) возвращались бы пустыми
+  const { data } = await supabase.rpc('get_public_profiles', { p_ids: ownerIds });
   const map: Record<string, { name: string; avatar?: string }> = {};
   for (const r of (data ?? []) as { id: string; name: string; avatar: string | null }[]) map[r.id] = { name: r.name, avatar: r.avatar ?? undefined };
   return map;

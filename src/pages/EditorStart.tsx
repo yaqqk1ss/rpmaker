@@ -50,12 +50,17 @@ export function EditorStart() {
     return [...m.entries()];
   }, [versions]);
 
+  const [creating, setCreating] = useState(false);
   async function onCreate(e: FormEvent) {
     e.preventDefault();
+    // защита от спама: повторные клики по «Создать», пока первый запрос ещё летит к серверу,
+    // не должны создавать несколько паков подряд (и тратить за это дневной лимит)
+    if (creating) return;
     // новый пак создаём вместо незавершённого импорта — он больше не нужен
     if (importAbort.current) { importAbort.current.abort(); importAbort.current = null; setBusy(false); }
     if (!canCreate(user)) return setUpgrade(true);
     if (!name.trim()) { setNameErr(t('estart.nameErr')); return; }
+    setCreating(true);
     try {
       const p = await create({ name: name.trim(), description: desc.trim(), version });
       getCatalog(version); // начинаем скачивать текстуры сразу
@@ -64,7 +69,7 @@ export function EditorStart() {
     } catch (ex) {
       if ((ex as Error).message === 'quota_exceeded') setUpgrade(true);
       else toast(t('estart.readFail'), 'err');
-    }
+    } finally { setCreating(false); }
   }
 
   async function onImport(file?: File) {
@@ -134,7 +139,9 @@ export function EditorStart() {
               <textarea className="textarea" rows={2} maxLength={120} value={desc} onChange={(e) => setDesc(e.target.value)}
                 placeholder={t('estart.descPh')} />
             </label>
-            <button className="btn btn-primary btn-lg btn-block">{t('estart.create')} <ArrowRight /></button>
+            <button className="btn btn-primary btn-lg btn-block" disabled={creating}>
+              {creating ? <Loader2 className="spin" /> : null} {t('estart.create')} <ArrowRight />
+            </button>
           </motion.form>
 
           {/* Импорт */}

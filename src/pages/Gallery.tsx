@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Images } from 'lucide-react';
+import { Search, Images, UserCheck } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
 import { GalleryGrid } from '../components/GalleryGrid';
@@ -9,6 +9,7 @@ import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { useAuth } from '../lib/auth';
 import { galleryApi, GalleryPack } from '../lib/gallery';
+import { followApi } from '../lib/social';
 import { cmpVersion } from '../lib/versions';
 import { useT } from '../i18n';
 import './Profile.css';
@@ -26,9 +27,15 @@ export function Gallery() {
   const [ver, setVer] = useState('all');
   const [sort, setSort] = useState<Sort>('popular');
   const [auth, setAuth] = useState(false);
+  const [onlyFollowing, setOnlyFollowing] = useState(false);
+  const [following, setFollowing] = useState<Set<string> | null>(null);
 
   const reload = useCallback(() => { galleryApi.list(useAuth.getState().user?.id).then(setItems); }, []);
   useEffect(reload, [reload, user?.id]);
+  useEffect(() => {
+    if (!user) { setFollowing(null); setOnlyFollowing(false); return; }
+    followApi.list(user.id).then((ids) => setFollowing(new Set(ids)));
+  }, [user]);
 
   const versions = useMemo(() => Array.from(new Set((items ?? []).map((p) => p.version))).sort((a, b) => cmpVersion(b, a)), [items]);
   const list = useMemo(() => {
@@ -36,13 +43,14 @@ export function Gallery() {
     const score = (g: GalleryPack) => (g.rating?.count ? g.rating.avg : 0);
     return (items ?? [])
       .filter((p) => ver === 'all' || p.version === ver)
+      .filter((p) => !onlyFollowing || following?.has(p.ownerId))
       .filter((p) => !needle || [p.name, p.description, p.author].some((s) => s.toLowerCase().includes(needle)))
       .sort((a, b) =>
         sort === 'name' ? a.name.localeCompare(b.name, t.locale)
           : sort === 'new' ? b.publishedAt - a.publishedAt
             : sort === 'top' ? score(b) - score(a) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0)
               : b.downloads - a.downloads || score(b) - score(a) || b.publishedAt - a.publishedAt);
-  }, [items, q, ver, sort, t.locale]);
+  }, [items, q, ver, sort, onlyFollowing, following, t.locale]);
 
   return (
     <div>
@@ -71,10 +79,17 @@ export function Gallery() {
             <option value="new">{t('gallery.sortNew')}</option>
             <option value="name">{t('gallery.sortName')}</option>
           </select>
+          {user && (
+            <button className={`btn btn-sm ${onlyFollowing ? 'btn-lapis' : 'btn-ghost'}`} aria-pressed={onlyFollowing}
+              onClick={() => setOnlyFollowing(!onlyFollowing)}
+            >
+              <UserCheck /> {t('gallery.following')}
+            </button>
+          )}
         </div>
 
         {items && items.length > 0 && list.length === 0
-          ? <p className="muted packs-none">{t('gallery.nothing')}</p>
+          ? <p className="muted packs-none">{onlyFollowing ? t('gallery.nothingFollowing') : t('gallery.nothing')}</p>
           : (
             <GalleryGrid items={items ? list : null} reload={reload} empty={<>
               <p className="muted">{t('gallery.empty')}</p>

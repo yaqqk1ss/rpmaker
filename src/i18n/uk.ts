@@ -232,6 +232,7 @@ export const uk: typeof ru = {
     empty: 'Поки ніхто нічого не опублікував.',
     nothing: 'Нічого не знайдено.', downloaded: 'Пак «{name}» завантажено', texturesTitle: 'Текстури паку', published: 'Опубліковано {time}',
     noPreview: 'Немає прев’ю',
+    following: 'Підписки', nothingFollowing: 'Поки немає паків від тих, на кого ти підписаний(а).',
   },
   consent: {
     termsA: 'Я погоджуюсь із', and: 'та', termsB: '.',

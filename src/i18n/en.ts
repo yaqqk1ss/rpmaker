@@ -232,6 +232,7 @@ export const en: typeof ru = {
     empty: 'Nothing published yet.',
     nothing: 'Nothing found.', downloaded: 'Pack “{name}” downloaded', texturesTitle: 'Pack textures', published: 'Published {time}',
     noPreview: 'No preview',
+    following: 'Following', nothingFollowing: 'No packs yet from the authors you follow.',
   },
   consent: {
     termsA: 'I agree to the', and: 'and', termsB: '.',
