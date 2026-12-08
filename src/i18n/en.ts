@@ -148,7 +148,7 @@ export const en: typeof ru = {
   editor: {
     back: 'Profile', saving: 'Saving…', saved: 'Saved', undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)', export: 'Export',
     textures: 'Textures', findInPack: 'Find in pack', all: 'All', emptyLeft: 'The pack is empty. Click “Add” and choose what to repaint.',
-    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', sizeCustom: 'Custom brush size', filled: 'Filled', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
+    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', sizeCustom: 'Custom brush size', filled: 'Filled', move: 'Move layer', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
     zoomOut: 'Zoom out', zoomIn: 'Zoom in',
     original: 'Original', holdToCompare: 'Hold to compare', reset: 'Reset', png: 'PNG', hd: 'HD ×2', hdTip: 'Double the resolution',
     emptyTitleNone: 'What shall we repaint first?', emptyTitleSome: 'Pick a texture on the left',
@@ -193,11 +193,13 @@ export const en: typeof ru = {
       hint: 'Upload a PNG on top of the current texture — it becomes a new layer. Drawing affects whichever layer is selected; if the image is bigger than the current size, everything else scales up to match it without quality loss.',
       visible: 'Show/hide layer', up: 'Move up', down: 'Move down', remove: 'Delete layer',
       added: 'Layer added', badFile: 'Could not read the image',
+      clamped: 'Layer added, but the size had to be capped (image was too large)',
     },
     sounds: {
       title: 'Game sounds', pro: 'Available on Pro',
       hint: 'Replace any game sound with your own — upload a file, trim it, and adjust volume/fades. The list below is a curated set of common sounds, not the full game list.',
       upload: 'Upload', replace: 'Replace', remove: 'Restore original', custom: 'Custom sound', removed: 'Sound restored to original',
+      hoverPlay: 'Hover to hear the current sound',
       groups: { ui: 'UI', player: 'Player', blocks: 'Blocks', mobs: 'Mobs', music: 'Music' },
     },
     soundsList: {

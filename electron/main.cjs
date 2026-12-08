@@ -13,6 +13,7 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const PROD_URL = 'https://rpmaker-woad.vercel.app';
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const TEX_PREFIX = 'assets/minecraft/textures/';
+const SOUND_PREFIX = 'assets/minecraft/sounds/';
 
 // Ручная папка (можно положить свои jar/zip) и кэш автозагрузки
 const MANUAL_DIR = app.isPackaged ? path.join(process.resourcesPath, 'vanilla') : path.join(__dirname, '..', 'vanilla');
@@ -251,6 +252,24 @@ ipcMain.handle('vanilla:read', async (_e, version, rel) => {
     data = await f.async('nodebuffer');
   }
   return 'data:image/png;base64,' + data.toString('base64');
+});
+
+/** Тот же .ogg-звук, что реально играет в ванильной игре — для «прослушать текущий» в панели звуков */
+ipcMain.handle('vanilla:readSound', async (_e, version, rel) => {
+  if (typeof rel !== 'string' || rel.includes('..')) return null;
+  const src = listSources().find((s) => s.id === version);
+  if (!src) return null;
+  let data;
+  if (src.type === 'folder') {
+    const p = path.join(src.file, SOUND_PREFIX, rel);
+    if (!fs.existsSync(p)) return null;
+    data = fs.readFileSync(p);
+  } else {
+    const f = (await openZip(src.file)).file(SOUND_PREFIX + rel);
+    if (!f) return null;
+    data = await f.async('nodebuffer');
+  }
+  return 'data:audio/ogg;base64,' + data.toString('base64');
 });
 
 ipcMain.handle('vanilla:openFolder', () => shell.openPath(CACHE_DIR));

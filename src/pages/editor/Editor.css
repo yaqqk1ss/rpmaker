@@ -257,6 +257,8 @@
 .sound-row:first-of-type { border-top: 0; }
 .sound-ico { display: grid; color: var(--text-faint); flex: none; }
 .sound-ico svg { width: 18px; height: 18px; }
+.sound-ico.playable { cursor: pointer; width: 28px; height: 28px; place-items: center; transition: color var(--dur-fast); }
+.sound-ico.playable:hover { color: var(--grass); }
 .sound-text { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 13px; }
 .sound-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sound-text i { font-size: 11px; color: var(--text-faint); font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

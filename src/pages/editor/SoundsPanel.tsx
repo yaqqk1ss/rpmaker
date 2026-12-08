@@ -3,7 +3,7 @@ import { Crown, Music2, Play, RotateCcw, Square, Upload, Loader2 } from 'lucide-
 import { Pack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
 import {
-  applyEffects, bufferDuration, decodeAudio, encodeOgg, SOUND_CATALOG, SoundCatalogEntry, trimBuffer, blobToDataURL,
+  applyEffects, bufferDuration, decodeAudio, encodeOgg, readVanillaSound, SOUND_CATALOG, SoundCatalogEntry, trimBuffer, blobToDataURL,
 } from '../../lib/sounds';
 import { Modal } from '../../components/Modal';
 import { toast } from '../../components/Toast';
@@ -49,6 +49,24 @@ export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void
 
   const [decoded, setDecoded] = useState<AudioBuffer | null>(null);
 
+  /* ---------- Прослушать текущий звук по наведению — чтобы понять, что сейчас реально используется ---------- */
+  const hoverAudio = useRef<HTMLAudioElement | null>(null);
+  const hoverToken = useRef(0);
+  useEffect(() => () => hoverAudio.current?.pause(), []);
+  function stopHoverPreview() {
+    hoverAudio.current?.pause();
+    hoverAudio.current = null;
+  }
+  async function hoverPreview(entry: SoundCatalogEntry, custom?: { data: string }) {
+    stopHoverPreview();
+    const token = ++hoverToken.current;
+    const url = custom ? custom.data : await readVanillaSound(pack.version, entry.path);
+    if (!url || hoverToken.current !== token) return;
+    const audio = new Audio(url);
+    hoverAudio.current = audio;
+    audio.play().catch(() => {});
+  }
+
   return (
     <div className={`sounds-panel ${pro ? '' : 'locked'}`}>
       <div className="field">
@@ -62,7 +80,12 @@ export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void
             const custom = pack.sounds?.[entry.path];
             return (
               <div className="sound-row" key={entry.path}>
-                <span className="sound-ico"><Music2 /></span>
+                <span
+                  className="sound-ico playable" title={t('editor.sounds.hoverPlay')}
+                  onMouseEnter={() => hoverPreview(entry, custom)} onMouseLeave={stopHoverPreview}
+                >
+                  <Music2 />
+                </span>
                 <span className="sound-text">
                   <b>{t(`editor.soundsList.${entry.id}`)}</b>
                   <i>{entry.path}</i>

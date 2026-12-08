@@ -1,4 +1,5 @@
 import oggWasmUrl from 'wasm-media-encoders/wasm/ogg.wasm?url';
+import { bridge } from './platform';
 
 /** Декодирует аудиофайл (любой формат, который понимает браузер) в PCM-буфер */
 export async function decodeAudio(bytes: ArrayBuffer): Promise<AudioBuffer> {
@@ -79,6 +80,15 @@ export function blobToDataURL(blob: Blob): Promise<string> {
  * ванильных звуков — это отдельная большая система, которую мы сознательно не стали строить
  * в этом раунде). Путь — относительно assets/minecraft/sounds/.
  */
+/** Ванильный .ogg по пути — тот же звук, что реально играет в игре (кэшируется, нужен Electron) */
+const vanillaSoundCache = new Map<string, Promise<string | null>>();
+export function readVanillaSound(version: string, path: string): Promise<string | null> {
+  if (!bridge) return Promise.resolve(null);
+  const key = `${version}:${path}`;
+  if (!vanillaSoundCache.has(key)) vanillaSoundCache.set(key, bridge.vanilla.readSound(version, path));
+  return vanillaSoundCache.get(key)!;
+}
+
 export interface SoundCatalogEntry { id: string; path: string; group: string }
 export const SOUND_CATALOG: SoundCatalogEntry[] = [
   { id: 'uiClick', path: 'ui/button/click.ogg', group: 'ui' },

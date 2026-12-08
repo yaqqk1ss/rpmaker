@@ -20,6 +20,7 @@ interface RpmBridge {
     versions(): Promise<VanillaSource[]>;
     list(version: string): Promise<string[]>;
     read(version: string, rel: string): Promise<string | null>;
+    readSound(version: string, rel: string): Promise<string | null>;
     openFolder(): Promise<void>;
     onProgress(cb: (p: VanillaProgress) => void): () => void;
   };

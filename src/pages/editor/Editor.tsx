@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move,
 } from 'lucide-react';
 import { exportPack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
@@ -14,7 +14,7 @@ import {
 } from '../../lib/textures';
 import { useVersions } from '../../lib/versions';
 import { useT } from '../../i18n';
-import { compositeLayers, MAX_BRUSH_SIZE, Tool, useEditor } from './store';
+import { compositeLayers, MAX_BRUSH_SIZE, MIN_ZOOM, Tool, useEditor } from './store';
 import { PixelCanvas } from './PixelCanvas';
 import { Palette } from './Palette';
 import { Preview } from './Preview';
@@ -52,7 +52,7 @@ export function Editor() {
 
   // подписка только на нужные поля — чтобы мазки не перерисовывали весь экран
   const ed = useEditor(useShallow((s) => ({
-    tool: s.tool, size: s.size, mirror: s.mirror, grid: s.grid, fillShapes: s.fillShapes, zoom: s.zoom,
+    tool: s.tool, size: s.size, mirror: s.mirror, grid: s.grid, fillShapes: s.fillShapes, zoom: s.zoom, moveActive: s.moveActive,
     path: s.path, pixels: s.pixels, original: s.original,
     undoLen: s.undoStack.length, redoLen: s.redoStack.length, set: s.set, undo: s.undo, redo: s.redo,
   })));
@@ -209,15 +209,17 @@ export function Editor() {
         else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (s.redo()) save(); }
         else if (k === 's') { e.preventDefault(); toast(t('editor.autosave'), 'info'); }
         else if (k === 'e') { e.preventDefault(); doExport(); }
+        else if (k === 't') { e.preventDefault(); s.set({ moveActive: !s.moveActive }); }
         return;
       }
       const tool = TOOLS.find((x) => x.key.toLowerCase() === k || (k === 'и' && x.id === 'pencil'));
-      if (tool) { s.set({ tool: tool.id }); return; }
+      if (tool) { s.set({ tool: tool.id, moveActive: false }); return; }
       if (k === 'x') s.set({ primary: s.secondary, secondary: s.primary });
       else if (k === 'm') s.set({ mirror: !s.mirror });
       else if (k === 't') s.set({ grid: !s.grid });
-      else if (k === '=' || k === '+') s.set({ zoom: Math.min(64, s.zoom + 2) });
-      else if (k === '-') s.set({ zoom: Math.max(2, s.zoom - 2) });
+      else if (k === 'escape') s.set({ moveActive: false });
+      else if (k === '=' || k === '+') s.set({ zoom: s.zoom >= 1 ? Math.min(64, s.zoom + 2) : Math.min(1, s.zoom * 2) });
+      else if (k === '-') s.set({ zoom: s.zoom > 2 ? s.zoom - 2 : Math.max(MIN_ZOOM, s.zoom / 2) });
       else if (k === '[') s.set({ size: Math.max(1, s.size - 1) });
       else if (k === ']') s.set({ size: Math.min(MAX_BRUSH_SIZE, s.size + 1) });
     };
@@ -309,13 +311,19 @@ export function Editor() {
             <>
               <div className="ed-tools" role="toolbar" aria-label={t('editor.tools')}>
                 {TOOLS.map((tl) => (
-                  <button key={tl.id} className={`ed-tool ${ed.tool === tl.id ? 'on' : ''}`} onClick={() => ed.set({ tool: tl.id })}
-                    aria-label={t(`editor.toolNames.${tl.id}`)} aria-pressed={ed.tool === tl.id}>
-                    {ed.tool === tl.id && <motion.span layoutId="tool-bg" className="ed-tool-bg" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
+                  <button key={tl.id} className={`ed-tool ${!ed.moveActive && ed.tool === tl.id ? 'on' : ''}`} onClick={() => ed.set({ tool: tl.id, moveActive: false })}
+                    aria-label={t(`editor.toolNames.${tl.id}`)} aria-pressed={!ed.moveActive && ed.tool === tl.id}>
+                    {!ed.moveActive && ed.tool === tl.id && <motion.span layoutId="tool-bg" className="ed-tool-bg" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
                     <tl.icon />
                     <span className="ed-tip">{t(`editor.toolNames.${tl.id}`)} <span className="kbd">{tl.key}</span></span>
                   </button>
                 ))}
+                <button className={`ed-tool ${ed.moveActive ? 'on' : ''}`} onClick={() => ed.set({ moveActive: !ed.moveActive })}
+                  aria-label={t('editor.move')} aria-pressed={ed.moveActive}>
+                  {ed.moveActive && <motion.span layoutId="tool-bg" className="ed-tool-bg" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
+                  <Move />
+                  <span className="ed-tip">{t('editor.move')} <span className="kbd">Ctrl+T</span></span>
+                </button>
               </div>
 
               <div className="ed-options">
@@ -350,9 +358,9 @@ export function Editor() {
                 </button>
                 <span className="grow" />
                 <div className="ed-opt">
-                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: Math.max(2, ed.zoom - 2) })} aria-label={t('editor.zoomOut')}><ZoomOut /></button>
-                  <span className="ed-zoom">{ed.zoom * 100 / 16 | 0}%</span>
-                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: Math.min(64, ed.zoom + 2) })} aria-label={t('editor.zoomIn')}><ZoomIn /></button>
+                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: ed.zoom > 2 ? ed.zoom - 2 : Math.max(MIN_ZOOM, ed.zoom / 2) })} aria-label={t('editor.zoomOut')}><ZoomOut /></button>
+                  <span className="ed-zoom">{Math.round(ed.zoom * 100 / 16)}%</span>
+                  <button className="ed-chipbtn" onClick={() => ed.set({ zoom: ed.zoom >= 1 ? Math.min(64, ed.zoom + 2) : Math.min(1, ed.zoom * 2) })} aria-label={t('editor.zoomIn')}><ZoomIn /></button>
                 </div>
               </div>
 

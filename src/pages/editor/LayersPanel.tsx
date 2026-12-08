@@ -28,9 +28,9 @@ export function LayersPanel({ onChange, onNeedPro }: { onChange(): void; onNeedP
     try {
       const url = await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(f); });
       const img = await loadPixels(url);
-      useEditor.getState().addLayer(f.name.replace(/\.png$/i, ''), img);
+      const clamped = useEditor.getState().addLayer(f.name.replace(/\.[a-z0-9]+$/i, ''), img);
       onChange();
-      toast(t('editor.layers.added'));
+      toast(clamped ? t('editor.layers.clamped') : t('editor.layers.added'));
     } catch { toast(t('editor.layers.badFile'), 'err'); }
   }
 
@@ -77,7 +77,7 @@ export function LayersPanel({ onChange, onNeedPro }: { onChange(): void; onNeedP
       <button className="btn btn-ghost btn-sm btn-block" onClick={openUpload}>
         <Upload /> {t('editor.layers.add')} {!pro && <Crown className="gold-ico" />}
       </button>
-      <input ref={fileRef} type="file" accept="image/png" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
   );
 }

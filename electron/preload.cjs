@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('rpm', {
     versions: () => ipcRenderer.invoke('vanilla:versions'),
     list: (version) => ipcRenderer.invoke('vanilla:list', version),
     read: (version, rel) => ipcRenderer.invoke('vanilla:read', version, rel),
+    readSound: (version, rel) => ipcRenderer.invoke('vanilla:readSound', version, rel),
     openFolder: () => ipcRenderer.invoke('vanilla:openFolder'),
     onProgress: (cb) => {
       const h = (_e, p) => cb(p);

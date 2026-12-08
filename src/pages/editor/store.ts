@@ -29,6 +29,8 @@ interface EditorState {
   /** Пусто или 1 элемент — обычный однослойный режим (как раньше). pixels === activeLayer.pixels */
   layers: Layer[];
   activeLayerId: string | null;
+  /** Режим перемещения активного слоя (Ctrl+T, как Free Transform в Фотошопе — тут только сдвиг) */
+  moveActive: boolean;
 
   set(p: Partial<EditorState>): void;
   open(path: string, pixels: Pixels, original: Pixels | null): void;
@@ -39,7 +41,8 @@ interface EditorState {
   redo(): boolean;
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
-  addLayer(name: string, pixels: Pixels): void;
+  /** true — холст пришлось обрезать до MAX_LAYER_DIM (картинка была огромной) */
+  addLayer(name: string, pixels: Pixels): boolean;
   removeLayer(id: string): void;
   moveLayer(id: string, dir: 'up' | 'down'): void;
   setActiveLayer(id: string): void;
@@ -50,6 +53,11 @@ interface EditorState {
 
 const MAX_HISTORY = 100;
 export const MAX_BRUSH_SIZE = 32;
+/** Нижняя граница зума — меньше 2 (12%) нужно для текстур, разросшихся до больших размеров */
+export const MIN_ZOOM = 0.25;
+/** Потолок стороны холста при добавлении/апскейле слоя — иначе случайно загруженное огромное
+ *  фото (тысячи px) раздувает буфер до сотен МБ и валит рендер канваса */
+export const MAX_LAYER_DIM = 2048;
 
 export const useEditor = create<EditorState>((set, get) => ({
   tool: 'pencil',
@@ -70,10 +78,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   redoStack: [],
   layers: [],
   activeLayerId: null,
+  moveActive: false,
 
   set: (p) => set(p),
-  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, rev: get().rev + 1 }),
-  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null }),
+  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, rev: get().rev + 1 }),
+  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false }),
 
   /** Запомнить состояние перед изменением (для отмены) */
   snapshot() {
@@ -117,19 +126,29 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ recent: [hex, ...r].slice(0, 12) });
   },
 
-  /** Новый слой (Pro) поверх текущих — если какой-то из них меньше самого большого, все
-   *  некратно-доращенные слои растягиваются до общего размера ближайшим соседом (без блюра). */
+  /** Новый слой (Pro) поверх текущих. Если новая картинка больше — все остальные слои
+   *  растут ОДНИМ общим коэффициентом (без искажения пропорций), а не растягиванием
+   *  каждой стороны по отдельности. Итоговый размер ограничен MAX_LAYER_DIM. */
   addLayer(name, imgPixels) {
     const st = get();
-    if (!st.pixels || !st.path) return;
+    if (!st.pixels || !st.path) return false;
     const base: Layer[] = st.layers.length ? st.layers : [{ id: 'base', name: 'base', pixels: st.pixels, visible: true }];
-    const targetW = Math.max(base[0].pixels.w, imgPixels.w);
-    const targetH = Math.max(base[0].pixels.h, imgPixels.h);
+    const curW = base[0].pixels.w, curH = base[0].pixels.h;
+    const scale = Math.max(1, imgPixels.w / curW, imgPixels.h / curH);
+    let targetW = Math.round(curW * scale);
+    let targetH = Math.round(curH * scale);
+    const clamped = targetW > MAX_LAYER_DIM || targetH > MAX_LAYER_DIM;
+    if (clamped) {
+      const down = MAX_LAYER_DIM / Math.max(targetW, targetH);
+      targetW = Math.max(curW, Math.round(targetW * down));
+      targetH = Math.max(curH, Math.round(targetH * down));
+    }
     const resized = base.map((l) => (l.pixels.w === targetW && l.pixels.h === targetH ? l : { ...l, pixels: resizeNearest(l.pixels, targetW, targetH) }));
     const newPixels = imgPixels.w === targetW && imgPixels.h === targetH ? clonePixels(imgPixels) : resizeNearest(imgPixels, targetW, targetH);
     const id = `layer_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const nextLayers = [...resized, { id, name, pixels: newPixels, visible: true }];
     set({ layers: nextLayers, activeLayerId: id, pixels: newPixels, undoStack: [], redoStack: [], rev: get().rev + 1 });
+    return clamped;
   },
   removeLayer(id) {
     const { layers, activeLayerId } = get();
@@ -281,16 +300,51 @@ export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
   return out;
 }
 
-/** Плоский композит видимых слоёв снизу вверх (обычное альфа-смешение) — то, что реально сохраняется в пак */
+/** Сдвиг содержимого на (dx, dy) пикселей в тех же границах холста (Ctrl+T) — без ресэмплинга,
+ *  поэтому повторные сдвиги не портят качество; то, что выходит за край, обрезается */
+export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
+  const out: Pixels = { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data.length) };
+  for (let y = 0; y < p.h; y++) {
+    const sy = y - dy;
+    if (sy < 0 || sy >= p.h) continue;
+    for (let x = 0; x < p.w; x++) {
+      const sx = x - dx;
+      if (sx < 0 || sx >= p.w) continue;
+      const di = (y * p.w + x) * 4, si = (sy * p.w + sx) * 4;
+      out.data[di] = p.data[si]; out.data[di + 1] = p.data[si + 1]; out.data[di + 2] = p.data[si + 2]; out.data[di + 3] = p.data[si + 3];
+    }
+  }
+  return out;
+}
+
+/**
+ * Плоский композит видимых слоёв снизу вверх — то, что реально сохраняется в пак.
+ * Не переиспользует blendPx: у неё полностью прозрачный цвет = «стереть» (нужно для
+ * ластика при рисовании), а тут прозрачный пиксель слоя должен быть прозрачным для
+ * нижних слоёв, а не стирать их.
+ */
 export function compositeLayers(layers: Layer[]): Pixels {
   const { w, h } = layers[0].pixels;
   const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
   for (const layer of layers) {
     if (!layer.visible) continue;
     const { data } = layer.pixels;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      blendPx(out, x, y, [data[i], data[i + 1], data[i + 2], data[i + 3]]);
+    for (let i = 0; i < out.data.length; i += 4) {
+      const sa = data[i + 3];
+      if (!sa) continue; // прозрачный пиксель слоя — не трогаем то, что уже внизу
+      if (sa >= 255) {
+        out.data[i] = data[i]; out.data[i + 1] = data[i + 1]; out.data[i + 2] = data[i + 2]; out.data[i + 3] = 255;
+        continue;
+      }
+      const s = sa / 255;
+      const da = out.data[i + 3] / 255;
+      const oa = s + da * (1 - s);
+      if (oa > 0) {
+        out.data[i] = (data[i] * s + out.data[i] * da * (1 - s)) / oa;
+        out.data[i + 1] = (data[i + 1] * s + out.data[i + 1] * da * (1 - s)) / oa;
+        out.data[i + 2] = (data[i + 2] * s + out.data[i + 2] * da * (1 - s)) / oa;
+      }
+      out.data[i + 3] = oa * 255;
     }
   }
   return out;

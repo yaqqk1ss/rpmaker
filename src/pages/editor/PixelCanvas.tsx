@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, rectPoints, RGBA, shadePx, useEditor,
+  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, rectPoints, RGBA, shadePx, shiftPixels, useEditor,
 } from './store';
 import { rgbaToHex } from '../../lib/textures';
 import { useT } from '../../i18n';
@@ -19,12 +19,14 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const move = useRef<{ x: number; y: number; base: Uint8ClampedArray } | null>(null);
   const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
 
   const pixels = useEditor((s) => s.pixels);
   const path = useEditor((s) => s.path);
   const original = useEditor((s) => s.original);
   const layers = useEditor((s) => s.layers);
+  const moveActive = useEditor((s) => s.moveActive);
   const rev = useEditor((s) => s.rev);
   const zoom = useEditor((s) => s.zoom);
   const grid = useEditor((s) => s.grid);
@@ -37,8 +39,10 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   useEffect(() => {
     if (!pixels || !wrapRef.current) return;
     const { clientWidth: cw, clientHeight: ch } = wrapRef.current;
-    const fit = Math.max(2, Math.floor(Math.min((cw - 80) / pixels.w, (ch - 80) / pixels.h)));
-    useEditor.getState().set({ zoom: Math.min(fit, 48) });
+    const raw = Math.min((cw - 80) / pixels.w, (ch - 80) / pixels.h);
+    // для маленьких текстур — целый шаг (чёткие пиксели), для огромных — дробный, чтобы влезли целиком
+    const fit = raw >= 1 ? Math.floor(raw) : raw;
+    useEditor.getState().set({ zoom: Math.max(MIN_ZOOM, Math.min(fit, 48)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pixels?.w, pixels?.h, path]);
 
@@ -160,9 +164,35 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     setPanning(false);
   }
 
+  /** Ctrl+T — сдвинуть содержимое активного слоя, как Free Transform в Фотошопе (только перемещение) */
+  function beginMove(e: React.PointerEvent) {
+    const p = useEditor.getState().pixels;
+    if (!p) return;
+    e.preventDefault();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    useEditor.getState().snapshot();
+    move.current = { x: e.clientX, y: e.clientY, base: new Uint8ClampedArray(p.data) };
+  }
+  function doMove(e: React.PointerEvent) {
+    const mv = move.current;
+    const p = useEditor.getState().pixels;
+    if (!mv || !p) return;
+    const dx = Math.round((e.clientX - mv.x) / zoom);
+    const dy = Math.round((e.clientY - mv.y) / zoom);
+    const shifted = shiftPixels({ w: p.w, h: p.h, data: mv.base }, dx, dy);
+    p.data.set(shifted.data);
+    useEditor.getState().touch();
+  }
+  function endMove() {
+    if (!move.current) return;
+    move.current = null;
+    onStrokeEnd();
+  }
+
   function onDown(e: React.PointerEvent) {
     if (!pixels) return;
     if (e.button === 1) { beginPan(e); return; }
+    if (moveActive) { beginMove(e); return; }
     if (showOriginal) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -195,6 +225,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   function onMove(e: React.PointerEvent) {
     if (!pixels) return;
     if (pan.current) { doPan(e); return; }
+    if (move.current) { doMove(e); return; }
     const [x, y] = toCell(e);
     setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
     const st = stroke.current;
@@ -225,6 +256,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
 
   function onUp() {
     if (pan.current) { endPan(); return; }
+    if (move.current) { endMove(); return; }
     const st = stroke.current;
     if (!st) return;
     const s = useEditor.getState();
@@ -254,14 +286,17 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const s = useEditor.getState();
-      const next = Math.round(s.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
-      s.set({ zoom: Math.max(2, Math.min(64, next === s.zoom ? s.zoom + (e.deltaY < 0 ? 1 : -1) : next)) });
+      const dir = e.deltaY < 0 ? 1 : -1;
+      let next = s.zoom * (dir > 0 ? 1.15 : 1 / 1.15);
+      next = next >= 1 ? Math.round(next) : Math.round(next * 100) / 100;
+      if (next === s.zoom) next = s.zoom + dir * (s.zoom < 1 ? 0.05 : 1);
+      s.set({ zoom: Math.max(MIN_ZOOM, Math.min(64, next)) });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  const cursor = panning ? 'grabbing' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+  const cursor = panning ? 'grabbing' : moveActive ? 'move' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
 
   return (
     <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>
