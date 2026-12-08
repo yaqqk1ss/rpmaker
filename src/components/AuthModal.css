@@ -21,3 +21,15 @@
 .auth-confirm { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 8px 0 4px; }
 .auth-confirm-ico { width: 48px; height: 48px; color: var(--grass); }
 .auth-confirm .btn { width: 100%; margin-top: 8px; }
+
+.auth-forgot {
+  align-self: flex-end; margin-top: -2px; border: 0; background: none; cursor: pointer;
+  font-size: 12.5px; color: var(--text-faint); text-decoration: underline; padding: 0;
+}
+.auth-forgot:hover { color: var(--text-dim); }
+.auth-back {
+  display: flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer;
+  font-size: 13.5px; color: var(--text-dim); padding: 0;
+}
+.auth-back:hover { color: var(--text); }
+.auth-back svg { width: 16px; height: 16px; }

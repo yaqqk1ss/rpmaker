@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Crown, Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePacks } from '../lib/packs';
+import { isDesktop } from '../lib/platform';
 import { useT } from '../i18n';
 
 const POLL_MS = 2000;
@@ -38,6 +39,8 @@ export function Welcome() {
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [paid, user?.id, isPro]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!isDesktop) return <Navigate to="/" replace />;
 
   return (
     <section className="land-section" style={{ textAlign: 'center', maxWidth: 560, margin: '80px auto' }}>

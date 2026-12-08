@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, Mail, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, Mail, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { toast } from './Toast';
 import { LegalLink, SupportLinks } from './Legal';
@@ -23,9 +23,43 @@ export function AccountSettings() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [recOpen, setRecOpen] = useState(false);
+  const [recPassword, setRecPassword] = useState('');
+  const [recShow, setRecShow] = useState(false);
+  const [recErr, setRecErr] = useState('');
+  const [recBusy, setRecBusy] = useState(false);
+  const [recCodes, setRecCodes] = useState<string[] | null>(null);
+  const [recCopied, setRecCopied] = useState(false);
+
   async function toggleMarketing(v: boolean) {
     await consent({ marketing: v });
     toast(v ? t('account.marketingOn') : t('account.marketingOff'));
+  }
+
+  function closeRecovery() {
+    setRecOpen(false); setRecPassword(''); setRecErr(''); setRecCodes(null); setRecCopied(false);
+  }
+
+  async function generateCodes(e: FormEvent) {
+    e.preventDefault();
+    setRecBusy(true); setRecErr('');
+    try {
+      const codes = await authApi.generateRecoveryCodes(user.id, recPassword);
+      setRecCodes(codes);
+      toast(t('account.recoveryGenerated'));
+    } catch (ex) {
+      const a = ex instanceof AuthError ? ex : null;
+      setRecErr(t(`auth.errors.${a?.code ?? 'generic'}`, { s: a?.wait ?? 0 }));
+      setRecPassword('');
+    } finally { setRecBusy(false); }
+  }
+
+  function copyCodes() {
+    if (!recCodes) return;
+    navigator.clipboard.writeText(recCodes.join('\n')).then(() => {
+      setRecCopied(true);
+      toast(t('account.recoveryCopied'));
+    });
   }
 
   async function del(e: FormEvent) {
@@ -68,6 +102,14 @@ export function AccountSettings() {
         <nav className="account-doc-links">
           <LegalLink doc="terms" /> <LegalLink doc="privacy" /> <LegalLink doc="refund" /> <LegalLink doc="cookies" />
         </nav>
+      </div>
+
+      <div className="account-row">
+        <div>
+          <b><KeyRound className="inline-ico" /> {t('account.recovery')}</b>
+          <p className="faint">{t('account.recoveryHint')}</p>
+        </div>
+        <button className="btn btn-ghost btn-sm" onClick={() => setRecOpen(true)}>{t('account.recoveryBtn')}</button>
       </div>
 
       {isAdmin(user) && (
@@ -117,6 +159,45 @@ export function AccountSettings() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={recOpen} onClose={closeRecovery} width={440}
+        title={recCodes ? t('account.recoveryDoneTitle') : t('account.recoveryTitle')}>
+        {recCodes ? (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>{t('account.recoveryDoneText')}</p>
+            <ul className="recovery-codes">
+              {recCodes.map((c) => <li key={c}><code>{c}</code></li>)}
+            </ul>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20 }}>
+              <button type="button" className="btn btn-ghost" onClick={copyCodes}>
+                {recCopied ? <Check /> : <Copy />} {t('account.recoveryCopy')}
+              </button>
+              <button type="button" className="btn btn-primary" onClick={closeRecovery}>{t('account.recoveryDoneOk')}</button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={generateCodes}>
+            <p className="muted" style={{ marginTop: 0 }}>{t('account.recoveryText')}</p>
+            <label className="field">
+              <span>{t('auth.password')}</span>
+              <div className="pw-wrap">
+                <input className="input" type={recShow ? 'text' : 'password'} value={recPassword} autoFocus maxLength={PASSWORD_MAX}
+                  autoComplete="current-password" onChange={(e) => setRecPassword(e.target.value)} aria-invalid={!!recErr} />
+                <button type="button" className="pw-eye" onClick={() => setRecShow(!recShow)} aria-label={recShow ? t('auth.hide') : t('auth.show')}>
+                  {recShow ? <EyeOff /> : <Eye />}
+                </button>
+              </div>
+              {recErr && <span className="err">{recErr}</span>}
+            </label>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20 }}>
+              <button type="button" className="btn btn-ghost" onClick={closeRecovery}>{t('common.cancel')}</button>
+              <button type="submit" className="btn btn-primary" disabled={recBusy || !recPassword}>
+                {recBusy ? <Loader2 className="spin" /> : <KeyRound />} {t('account.recoveryConfirm')}
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
     </section>
   );

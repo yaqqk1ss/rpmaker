@@ -19,6 +19,7 @@
 -- ADMIN_EMAILS на фронте (src/lib/legal.ts).
 -- ============================================================================
 
+drop table if exists public.recovery_codes cascade;
 drop table if exists public.pack_screenshots cascade;
 drop table if exists public.pack_sounds cascade;
 drop table if exists public.pack_textures cascade;
@@ -42,6 +43,7 @@ drop function if exists public.increment_views(uuid) cascade;
 drop function if exists public.admin_set_pack_blocked(uuid, boolean) cascade;
 drop function if exists public.admin_review_screenshot(uuid, text, text) cascade;
 drop function if exists public.self_reset_quota() cascade;
+drop function if exists public.self_set_recovery_codes(text[]) cascade;
 
 create extension if not exists "pgcrypto";
 
@@ -183,6 +185,48 @@ begin
   delete from auth.users where id = auth.uid();
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Коды восстановления пароля — альтернатива письму (приложение всё равно открывает
+-- не свою страницу, а сайт в браузере, см. src/lib/auth.ts). Показываются пользователю
+-- РОВНО ОДИН РАЗ при генерации (клиент), здесь хранится только sha256-хэш в hex —
+-- даже компрометация базы не раскрывает сами коды. Сброс пароля по коду делает
+-- Edge Function supabase/functions/reset-password (нужен service-role для смены пароля).
+-- ---------------------------------------------------------------------------
+create table public.recovery_codes (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  code_hash  text not null,
+  used_at    bigint,
+  created_at bigint not null
+);
+create index recovery_codes_user_idx on public.recovery_codes (user_id);
+-- коды проверяет только Edge Function по service-role — обычному клиенту даже
+-- хэши видеть незачем (RLS ничего не разрешает, политик нет вообще)
+alter table public.recovery_codes enable row level security;
+
+-- Генерация — только себе, только с подтверждённым паролем (проверка — на клиенте,
+-- signInWithPassword перед вызовом, как и в self_delete_account). Старые коды сгорают:
+-- новый комплект полностью заменяет предыдущий.
+create or replace function public.self_set_recovery_codes(p_codes text[])
+returns void
+language plpgsql security definer set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_code text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if array_length(p_codes, 1) is null or array_length(p_codes, 1) > 16 then raise exception 'bad_codes'; end if;
+  delete from public.recovery_codes where user_id = v_uid;
+  foreach v_code in array p_codes loop
+    insert into public.recovery_codes (user_id, code_hash, created_at)
+    values (v_uid, encode(digest(v_code, 'sha256'), 'hex'), (extract(epoch from now()) * 1000)::bigint);
+  end loop;
+end;
+$$;
+revoke execute on function public.self_set_recovery_codes(text[]) from public, anon;
+grant execute on function public.self_set_recovery_codes(text[]) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Дневной лимит создания паков — реальная (не обходимая из консоли) защита:

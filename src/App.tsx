@@ -15,6 +15,7 @@ import { AdminPanel } from './pages/AdminPanel';
 import { Welcome } from './pages/Welcome';
 import { useAuth } from './lib/auth';
 import { usePacks } from './lib/packs';
+import { isDesktop } from './lib/platform';
 
 /** Плавная смена страниц */
 function Page({ children }: { children: ReactNode }) {
@@ -31,12 +32,15 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-/** Без входа приложение недоступно */
+/** Редактор/профиль/админка — только в Electron-приложении. На публичном сайте (даже если
+ *  в браузере случайно оказалась живая сессия — например, после перехода по ссылке
+ *  подтверждения почты) это только витрина: вход и рисование доступны лишь внутри .exe. */
 function Protected({ children }: { children: ReactNode }) {
   const user = useAuth((s) => s.user);
   const loading = useAuth((s) => s.loading);
   const load = usePacks((s) => s.load);
   useEffect(() => { if (user) load(user.id); }, [user, load]);
+  if (!isDesktop) return <Navigate to="/" replace />;
   // сессия ещё восстанавливается из Supabase — не редиректим, пока не узнали точно
   if (loading) return null;
   if (!user) return <Navigate to="/" replace />;

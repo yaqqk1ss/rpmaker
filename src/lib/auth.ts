@@ -84,12 +84,37 @@ export function checkEmail(raw: string) {
 }
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
-export function checkPassword(p: string) {
-  return p.length >= PASSWORD_MIN && p.length <= PASSWORD_MAX && /\p{L}/u.test(p) && /\p{N}/u.test(p);
+// Латиница, цифры и обычные спецсимволы — без кириллицы и прочего: такой пароль нельзя
+// случайно набрать «не той» раскладкой, и то же правило проверяет reset-password Edge Function.
+const PASSWORD_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=[\]{}|;:'",.<>/?`~\\]+$/;
+export type PasswordError = 'password' | 'passwordChars';
+/** null — пароль годится; иначе код ошибки для auth.errors.<code> */
+export function checkPassword(p: string): PasswordError | null {
+  if (p.length < PASSWORD_MIN || p.length > PASSWORD_MAX) return 'password';
+  if (!PASSWORD_RE.test(p)) return 'passwordChars';
+  if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return 'password';
+  return null;
+}
+
+/* ============================================================
+   Коды восстановления пароля — без почты (см. authApi.generateRecoveryCodes
+   и authApi.resetPasswordWithCode). Сервер хранит только sha256-хэш канонической
+   формы (без дефиса/регистра) — plaintext виден пользователю только один раз.
+   ============================================================ */
+export const RECOVERY_CODE_COUNT = 8;
+// без похожих символов (0/O, 1/I/L) — код всё-таки придётся перепечатать руками
+const RECOVERY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function randomRecoveryCode(len = 10): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return [...bytes].map((b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]).join('');
+}
+/** Каноническая форма для хэширования/сравнения — без дефиса, не зависит от регистра ввода */
+export function canonRecoveryCode(input: string): string {
+  return input.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 export type AuthErrorCode =
-  | NickError | 'email' | 'password' | 'exists' | 'credentials' | 'tooMany' | 'banned' | 'terms' | 'forbidden' | 'generic';
+  | NickError | PasswordError | 'email' | 'exists' | 'credentials' | 'tooMany' | 'banned' | 'terms' | 'forbidden' | 'generic' | 'resetCode';
 /** Ошибка с кодом — текст подставляет интерфейс на нужном языке (auth.errors.<code>) */
 export class AuthError extends Error {
   constructor(public field: 'email' | 'password' | 'name' | 'form', public code: AuthErrorCode, public wait = 0) { super(code); }
@@ -139,7 +164,8 @@ export const authApi = {
     if (nick.error) throw new AuthError('name', nick.error);
     const { value: email, ok } = checkEmail(emailRaw);
     if (!ok) throw new AuthError('email', 'email');
-    if (!checkPassword(password)) throw new AuthError('password', 'password');
+    const pwErr = checkPassword(password);
+    if (pwErr) throw new AuthError('password', pwErr);
     if (!opts.terms) throw new AuthError('form', 'terms');
 
     // Согласия кладём прямо в metadata регистрации — handle_new_user() на сервере пишет их
@@ -233,6 +259,33 @@ export const authApi = {
     const { error } = await supabase.rpc('self_delete_account');
     if (error) throw new AuthError('form', 'generic');
     await supabase.auth.signOut();
+  },
+
+  /** Новый комплект кодов восстановления — старые сгорают. Как и deleteAccount,
+   *  подтверждается текущим паролем через повторный signInWithPassword. Коды нигде,
+   *  кроме этого возврата, в открытом виде не существуют — сохраняй сразу. */
+  async generateRecoveryCodes(id: string, password: string): Promise<string[]> {
+    const { data } = await supabase.auth.getUser();
+    const email = data.user?.email;
+    if (!email || data.user!.id !== id) throw new AuthError('form', 'generic');
+    const { error: pwError } = await supabase.auth.signInWithPassword({ email, password });
+    if (pwError) throw mapAuthError(pwError, 'credentials');
+    const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => randomRecoveryCode());
+    const { error } = await supabase.rpc('self_set_recovery_codes', { p_codes: codes.map(canonRecoveryCode) });
+    if (error) throw new AuthError('form', 'generic');
+    return codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
+  },
+
+  /** Сброс пароля кодом восстановления — без сессии, для экрана «Забыли пароль» входа.
+   *  Сама смена пароля требует service-role (см. supabase/functions/reset-password). */
+  async resetPasswordWithCode(emailRaw: string, code: string, newPassword: string): Promise<void> {
+    const email = emailRaw.trim().toLowerCase();
+    const pwErr = checkPassword(newPassword);
+    if (pwErr) throw new AuthError('password', pwErr);
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean }>('reset-password', {
+      body: { email, code: canonRecoveryCode(code), newPassword },
+    });
+    if (error || !data?.ok) throw new AuthError('form', 'resetCode');
   },
 
   /** Публичные данные любого игрока (для страницы профиля) — без почты */
