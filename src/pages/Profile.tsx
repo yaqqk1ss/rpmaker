@@ -7,6 +7,7 @@ import {
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { PackThumb } from '../components/PackThumb';
+import { PackCardSkeletons } from '../components/GalleryGrid';
 import { Modal } from '../components/Modal';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { LimitModal } from '../components/LimitModal';
@@ -19,6 +20,7 @@ import { cmpVersion } from '../lib/versions';
 import { scaleDataURL } from '../lib/textures';
 import { ago, useT } from '../i18n';
 import './Profile.css';
+import './Gallery.css';
 
 type Sort = 'recent' | 'name' | 'textures' | 'version';
 
@@ -186,7 +188,9 @@ export function Profile() {
         </div>
 
         {/* ---------- Сетка паков ---------- */}
-        {loaded && packs.length === 0 ? (
+        {!loaded && packs.length === 0 ? (
+          <PackCardSkeletons />
+        ) : loaded && packs.length === 0 ? (
           <motion.div className="packs-empty panel notch" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
             <PackageOpen />
             <h3 className="h-pixel">{t('profile.emptyTitle')}</h3>

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import JSZip from 'jszip';
 import { formatFor, fromLegacyPath, mcmeta, toLegacyPath, versionForFormat } from './versions';
 import { saveZip } from './platform';
@@ -154,10 +155,15 @@ export const usePacks = create<PacksState>((set, get) => {
     async load(ownerId) {
       if (get().ownerId === ownerId && get().loaded) return;
       set({ ownerId, loaded: false, packs: [] });
+      // показываем прошлый раз закэшированный список сразу (пока грузится свежий) — иначе
+      // карточки паков по 5-6 секунд выглядят так, будто библиотека пустая, а не грузится
+      const cached = await idbGet<Pack[]>(packsCacheKey(ownerId)).catch(() => undefined);
+      if (cached && get().ownerId === ownerId && !get().loaded) set({ packs: cached, loaded: true });
       const [{ data }] = await Promise.all([
         supabase.from('packs').select('*').eq('owner_id', ownerId).order('created_at', { ascending: false }),
         loadQuota(ownerId),
       ]);
+      if (get().ownerId !== ownerId) return; // успели уйти со страницы/сменить пользователя
       set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
     },
     async create(p, opts) {
@@ -244,6 +250,18 @@ export const usePacks = create<PacksState>((set, get) => {
       return get().create({ ...structuredClone(src), name: `${src.name} (2)` });
     },
   };
+});
+
+/** Кэш карточек паков (IndexedDB) — чтобы при следующем заходе список показывался мгновенно,
+ *  а не 5-6 секунд пустым, пока грузится с сервера. Подписка покрывает любую мутацию списка
+ *  разом, не только load(), — отдельно дублировать запись в каждом методе не нужно. */
+const packsCacheKey = (ownerId: string) => `rpm.packs.cache.${ownerId}`;
+let packsCacheTimer: number | undefined;
+usePacks.subscribe((state, prev) => {
+  if (!state.ownerId || !state.loaded || state.packs === prev.packs) return;
+  clearTimeout(packsCacheTimer);
+  const ownerId = state.ownerId, packs = state.packs;
+  packsCacheTimer = window.setTimeout(() => { idbSet(packsCacheKey(ownerId), packs).catch(() => {}); }, 500);
 });
 
 /* ============================================================

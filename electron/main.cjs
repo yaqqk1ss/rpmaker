@@ -29,6 +29,10 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, allowRunningInsecureContent: false, devTools: !app.isPackaged,
+      // без этого Chromium молча отклоняет audio.play() вне клика/нажатия клавиши — наведение
+      // мышью (hover) таким «жестом пользователя» не считается, и прослушать звук по ховеру
+      // в панели звуков было невозможно в принципе, что бы мы ни делали на стороне рендерера
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
   win.once('ready-to-show', () => win.show());

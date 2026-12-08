@@ -36,6 +36,16 @@ export function GalleryThumb({ g, size = 'card' }: { g: GalleryPack; size?: 'car
   );
 }
 
+/** Заглушка карточек на время первой загрузки (нет ни кэша, ни ответа сервера) — чтобы
+ *  не выглядело так, будто список пуст, пока он на самом деле просто грузится 5-6 секунд */
+export function PackCardSkeletons({ n = 6 }: { n?: number }) {
+  return (
+    <div className="packs-grid">
+      {Array.from({ length: n }, (_, i) => <div key={i} className="pack-card notch pack-card-skeleton" />)}
+    </div>
+  );
+}
+
 interface Props {
   items: GalleryPack[] | null;
   /** перезагрузить список (после скачивания/сохранения) */
@@ -98,7 +108,8 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
     } finally { setPackBusy(g.id, false); }
   }
 
-  if (items && items.length === 0) {
+  if (items === null) return <PackCardSkeletons />;
+  if (items.length === 0) {
     return <div className="packs-empty panel notch"><Images />{empty}</div>;
   }
 

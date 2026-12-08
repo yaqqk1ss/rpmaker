@@ -41,6 +41,9 @@ interface EditorState {
   redo(): boolean;
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
+  /** Увеличить/уменьшить содержимое активного слоя вокруг центра, не меняя размер холста
+   *  (Photoshop-style scale) — то, что вышло за край, обрезается, освободившееся место прозрачно */
+  scaleActive(factor: number): void;
   /** true — холст пришлось обрезать до MAX_LAYER_DIM (картинка была огромной) */
   addLayer(name: string, pixels: Pixels): boolean;
   removeLayer(id: string): void;
@@ -124,6 +127,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   pushRecent(hex) {
     const r = get().recent.filter((c) => c !== hex);
     set({ recent: [hex, ...r].slice(0, 12) });
+  },
+  scaleActive(factor) {
+    const cur = get().pixels;
+    if (!cur) return;
+    get().snapshot();
+    const scaled = scalePixels(cur, factor);
+    const { layers, activeLayerId } = get();
+    const nextLayers = layers.length ? layers.map((l) => (l.id === activeLayerId ? { ...l, pixels: scaled } : l)) : layers;
+    set({ pixels: scaled, layers: nextLayers, rev: get().rev + 1 });
   },
 
   /** Новый слой (Pro) поверх текущих. Если новая картинка больше — все остальные слои
@@ -309,6 +321,27 @@ export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
     if (sy < 0 || sy >= p.h) continue;
     for (let x = 0; x < p.w; x++) {
       const sx = x - dx;
+      if (sx < 0 || sx >= p.w) continue;
+      const di = (y * p.w + x) * 4, si = (sy * p.w + sx) * 4;
+      out.data[di] = p.data[si]; out.data[di + 1] = p.data[si + 1]; out.data[di + 2] = p.data[si + 2]; out.data[di + 3] = p.data[si + 3];
+    }
+  }
+  return out;
+}
+
+/** Увеличение/уменьшение содержимого вокруг центра холста БЕЗ изменения его размера (factor>1 —
+ *  крупнее, <1 — мельче) — то, что выходит за край, обрезается, освободившееся место прозрачно.
+ *  Берём пиксель результата и ищем, откуда он взялся в исходнике (обратное отображение), поэтому
+ *  при уменьшении нет дыр, а при увеличении — честный ближайший сосед, без блюра. */
+export function scalePixels(p: Pixels, factor: number): Pixels {
+  const out: Pixels = { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data.length) };
+  if (factor <= 0) return out;
+  const cx = p.w / 2, cy = p.h / 2;
+  for (let y = 0; y < p.h; y++) {
+    const sy = Math.floor(cy + (y + 0.5 - cy) / factor);
+    if (sy < 0 || sy >= p.h) continue;
+    for (let x = 0; x < p.w; x++) {
+      const sx = Math.floor(cx + (x + 0.5 - cx) / factor);
       if (sx < 0 || sx >= p.w) continue;
       const di = (y * p.w + x) * 4, si = (sy * p.w + sx) * 4;
       out.data[di] = p.data[si]; out.data[di + 1] = p.data[si + 1]; out.data[di + 2] = p.data[si + 2]; out.data[di + 3] = p.data[si + 3];

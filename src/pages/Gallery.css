@@ -29,3 +29,14 @@ a.gal-author:hover { color: var(--grass-hi); }
 .gal-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--text-faint); }
 .gal-rate { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 14px; background: var(--bg); box-shadow: inset 0 0 0 2px var(--line); }
 .gal-rate > span { font-size: 14px; font-weight: 700; color: var(--text-dim); }
+
+.pack-card-skeleton {
+  height: 268px;
+  background: linear-gradient(100deg, var(--bg) 40%, var(--line-soft) 50%, var(--bg) 60%);
+  background-size: 250% 100%;
+  animation: pack-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes pack-skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}

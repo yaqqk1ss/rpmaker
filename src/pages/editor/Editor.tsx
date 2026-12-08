@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Expand, Shrink,
 } from 'lucide-react';
 import { exportPack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
@@ -324,10 +324,18 @@ export function Editor() {
                   <Move />
                   <span className="ed-tip">{t('editor.move')} <span className="kbd">Ctrl+T</span></span>
                 </button>
+                <button className="ed-tool" onClick={() => useEditor.getState().scaleActive(1.1)} aria-label={t('editor.scaleUp')}>
+                  <Expand />
+                  <span className="ed-tip">{t('editor.scaleUp')}</span>
+                </button>
+                <button className="ed-tool" onClick={() => useEditor.getState().scaleActive(1 / 1.1)} aria-label={t('editor.scaleDown')}>
+                  <Shrink />
+                  <span className="ed-tip">{t('editor.scaleDown')}</span>
+                </button>
               </div>
 
               <div className="ed-options">
-                {(ed.tool === 'pencil' || ed.tool === 'eraser' || ed.tool === 'shade') && (
+                {(ed.tool === 'pencil' || ed.tool === 'eraser' || ed.tool === 'shade' || ed.tool === 'line' || ed.tool === 'rect') && (
                   <div className="ed-opt">
                     <span className="faint">{t('editor.size')}</span>
                     {[1, 2, 3, 4].map((n) => (

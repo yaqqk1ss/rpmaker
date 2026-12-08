@@ -19,7 +19,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const move = useRef<{ x: number; y: number; base: Uint8ClampedArray } | null>(null);
+  const move = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
 
   const pixels = useEditor((s) => s.pixels);
@@ -46,20 +46,30 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pixels?.w, pixels?.h, path]);
 
-  /* ---------- Отрисовка ---------- */
+  /* ---------- Отрисовка ----------
+   * Во время перемещения слоя (move.current) буфер НЕ пересобирается на каждое
+   * движение мыши — это O(w×h) на пиксельные данные плюс компоновка слоёв, и на
+   * большом холсте (после апскейла под фото) при 60+ событиях в секунду ощутимо
+   * подвисает. Пока идёт перетаскивание, буфер просто рисуется со сдвигом
+   * (дешёвый blit), а реальный сдвиг пикселей считается один раз на отпускании. */
   const render = useCallback(() => {
     const c = canvasRef.current;
-    const src = showOriginal && original ? original : layers.length > 1 ? compositeLayers(layers) : pixels;
-    if (!c || !src) return;
     const buf = bufRef.current;
-    buf.width = src.w; buf.height = src.h;
-    buf.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(src.data), src.w, src.h), 0, 0);
+    const mv = move.current;
+    if (!mv) {
+      const src = showOriginal && original ? original : layers.length > 1 ? compositeLayers(layers) : pixels;
+      if (!src) return;
+      buf.width = src.w; buf.height = src.h;
+      buf.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(src.data), src.w, src.h), 0, 0);
+    }
+    const w = buf.width, h = buf.height;
+    if (!c || !w) return;
 
-    c.width = src.w * zoom; c.height = src.h * zoom;
+    c.width = w * zoom; c.height = h * zoom;
     const ctx = c.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.drawImage(buf, 0, 0, c.width, c.height);
+    ctx.drawImage(buf, (mv?.dx ?? 0) * zoom, (mv?.dy ?? 0) * zoom, c.width, c.height);
 
     // предпросмотр линии/прямоугольника
     const st = stroke.current;
@@ -72,15 +82,15 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       ctx.strokeStyle = 'rgba(255,255,255,0.07)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (let x = 1; x < src.w; x++) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
-      for (let y = 1; y < src.h; y++) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
+      for (let x = 1; x < w; x++) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
+      for (let y = 1; y < h; y++) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
       ctx.stroke();
       // каждые 8 пикселей — линия поярче
-      if (src.w >= 16) {
+      if (w >= 16) {
         ctx.strokeStyle = 'rgba(255,255,255,0.14)';
         ctx.beginPath();
-        for (let x = 8; x < src.w; x += 8) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
-        for (let y = 8; y < src.h; y += 8) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
+        for (let x = 8; x < w; x += 8) { ctx.moveTo(x * zoom + 0.5, 0); ctx.lineTo(x * zoom + 0.5, c.height); }
+        for (let y = 8; y < h; y += 8) { ctx.moveTo(0, y * zoom + 0.5); ctx.lineTo(c.width, y * zoom + 0.5); }
         ctx.stroke();
       }
     }
@@ -171,23 +181,39 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
     useEditor.getState().snapshot();
-    move.current = { x: e.clientX, y: e.clientY, base: new Uint8ClampedArray(p.data) };
+    move.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
   }
   function doMove(e: React.PointerEvent) {
     const mv = move.current;
-    const p = useEditor.getState().pixels;
-    if (!mv || !p) return;
-    const dx = Math.round((e.clientX - mv.x) / zoom);
-    const dy = Math.round((e.clientY - mv.y) / zoom);
-    const shifted = shiftPixels({ w: p.w, h: p.h, data: mv.base }, dx, dy);
-    p.data.set(shifted.data);
-    useEditor.getState().touch();
+    if (!mv) return;
+    mv.dx = Math.round((e.clientX - mv.x) / zoom);
+    mv.dy = Math.round((e.clientY - mv.y) / zoom);
+    render();
   }
   function endMove() {
-    if (!move.current) return;
+    const mv = move.current;
+    if (!mv) return;
     move.current = null;
+    if (!mv.dx && !mv.dy) { render(); return; } // никуда не сдвинули — отменять нечего, просто убрать превью
+    const p = useEditor.getState().pixels!;
+    p.data.set(shiftPixels(p, mv.dx, mv.dy).data);
+    useEditor.getState().touch();
     onStrokeEnd();
   }
+  /** Переключение окна (Alt+Tab) посреди перетаскивания — pointercancel не всегда долетает,
+   *  поэтому на потере фокуса сами отменяем сдвиг, а не тихо обрезаем его при возврате */
+  useEffect(() => {
+    const onBlur = () => {
+      // пиксели во время перетаскивания не трогаем (см. doMove) — достаточно сбросить
+      // превью-сдвиг, откатывать нечего
+      if (!move.current) return;
+      move.current = null;
+      render();
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function onDown(e: React.PointerEvent) {
     if (!pixels) return;
@@ -218,7 +244,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     }
     if (activeTool === 'pencil' || activeTool === 'eraser') paint(brush(x, y, st.size), button);
     if (activeTool === 'shade') shade(brush(x, y, st.size), button);
-    if (activeTool === 'line' || activeTool === 'rect') stroke.current.preview = [[x, y]];
+    if (activeTool === 'line' || activeTool === 'rect') stroke.current.preview = brush(x, y, st.size);
     st.touch();
   }
 
@@ -246,9 +272,13 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
         else if (Math.abs(dy) > 2 * Math.abs(dx)) ex = st.start[0];
         else { const m = Math.max(Math.abs(dx), Math.abs(dy)); ex = st.start[0] + Math.sign(dx) * m; ey = st.start[1] + Math.sign(dy) * m; }
       }
+      const filled = s.tool === 'rect' && (s.fillShapes || e.shiftKey);
+      // толщина (s.size) — как у кисти; заливке толщина не нужна, у неё и так сплошная заливка
       const pts = s.tool === 'line'
-        ? linePoints(st.start[0], st.start[1], ex, ey)
-        : rectPoints(st.start[0], st.start[1], ex, ey, s.fillShapes || e.shiftKey);
+        ? linePoints(st.start[0], st.start[1], ex, ey).flatMap(([px, py]) => brush(px, py, s.size))
+        : filled
+          ? rectPoints(st.start[0], st.start[1], ex, ey, true)
+          : rectPoints(st.start[0], st.start[1], ex, ey, false).flatMap(([px, py]) => brush(px, py, s.size));
       st.preview = withMirror(pts);
       render();
     }

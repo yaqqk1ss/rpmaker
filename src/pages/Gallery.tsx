@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { Search, Images, UserCheck } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
@@ -16,6 +17,8 @@ import './Profile.css';
 import './Gallery.css';
 
 type Sort = 'popular' | 'top' | 'new' | 'name';
+/** Кэш списка галереи (IndexedDB) — показать карточки мгновенно, пока грузится свежий список */
+const GALLERY_CACHE_KEY = 'rpm.gallery.cache';
 
 /** Публичная галерея: смотреть могут все, скачивать и сохранять к себе — только Pro */
 export function Gallery() {
@@ -30,8 +33,22 @@ export function Gallery() {
   const [onlyFollowing, setOnlyFollowing] = useState(false);
   const [following, setFollowing] = useState<Set<string> | null>(null);
 
-  const reload = useCallback(() => { galleryApi.list(useAuth.getState().user?.id).then(setItems); }, []);
-  useEffect(reload, [reload, user?.id]);
+  const reload = useCallback(() => {
+    galleryApi.list(useAuth.getState().user?.id).then((fresh) => {
+      setItems(fresh);
+      idbSet(GALLERY_CACHE_KEY, fresh).catch(() => {});
+    });
+  }, []);
+  useEffect(() => {
+    // закэшированный список показываем сразу — но не позже свежего, если тот успел раньше
+    let freshLoaded = false;
+    idbGet<GalleryPack[]>(GALLERY_CACHE_KEY).then((cached) => { if (cached && !freshLoaded) setItems(cached); }).catch(() => {});
+    galleryApi.list(useAuth.getState().user?.id).then((fresh) => {
+      freshLoaded = true;
+      setItems(fresh);
+      idbSet(GALLERY_CACHE_KEY, fresh).catch(() => {});
+    });
+  }, [user?.id]);
   useEffect(() => {
     if (!user) { setFollowing(null); setOnlyFollowing(false); return; }
     followApi.list(user.id).then((ids) => setFollowing(new Set(ids)));
