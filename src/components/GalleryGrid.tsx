@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, ImageOff } from 'lucide-react';
+import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, ImageOff, Loader2 } from 'lucide-react';
 import { AuthModal } from './AuthModal';
 import { UpgradeModal } from './UpgradeModal';
 import { Avatar } from './Avatar';
@@ -55,6 +55,14 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
   const myPacks = usePacks((s) => s.packs);
   const [auth, setAuth] = useState(false);
   const [upgrade, setUpgrade] = useState<string | null>(null);
+  // id паков, для которых сейчас летит запрос — защита от повторных кликов,
+  // пока скачивание/сохранение ещё не завершилось (см. дубли паков из EditorStart)
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const setPackBusy = (id: string, v: boolean) => setBusy((s) => {
+    const n = new Set(s);
+    if (v) n.add(id); else n.delete(id);
+    return n;
+  });
 
   // страница доступна и без входа — свою библиотеку подгружаем сами
   useEffect(() => { if (user) usePacks.getState().load(user.id); }, [user]);
@@ -67,19 +75,27 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
   async function download(g: GalleryPack) {
     if (!user) return needLogin();
     if (!canDownload(g)) return setUpgrade(t('gallery.needPro'));
-    if (await exportPack(asPack(g), t('gallery.download'))) {
-      await galleryApi.countDownload(g.id);
-      reload();
-      toast(t('gallery.downloaded', { name: g.name }));
-    }
+    if (busy.has(g.id)) return;
+    setPackBusy(g.id, true);
+    try {
+      if (await exportPack(asPack(g), t('gallery.download'))) {
+        await galleryApi.countDownload(g.id);
+        reload();
+        toast(t('gallery.downloaded', { name: g.name }));
+      }
+    } finally { setPackBusy(g.id, false); }
   }
 
   async function save(g: GalleryPack) {
     if (!user) return needLogin();
     if (user.plan !== 'pro') return setUpgrade(t('gallery.saveNeedPro'));
     if (inLib(g)) { toast(t('gallery.already'), 'info'); return; }
-    const { locked } = await usePacks.getState().saveFromGallery(g);
-    toast(locked ? t('gallery.savedLocked') : t('gallery.savedLib', { name: g.name }), locked ? 'info' : 'ok');
+    if (busy.has(g.id)) return;
+    setPackBusy(g.id, true);
+    try {
+      const { locked } = await usePacks.getState().saveFromGallery(g);
+      toast(locked ? t('gallery.savedLocked') : t('gallery.savedLib', { name: g.name }), locked ? 'info' : 'ok');
+    } finally { setPackBusy(g.id, false); }
   }
 
   if (items && items.length === 0) {
@@ -115,15 +131,15 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
                   </div>
                 </div>
                 <div className="pack-card-actions">
-                  <button className={`btn btn-sm pack-card-main ${canDownload(g) ? 'btn-primary' : 'btn-gold'}`} onClick={() => download(g)}>
-                    {canDownload(g) ? <Download /> : <Lock />} {t('gallery.download')}
+                  <button className={`btn btn-sm pack-card-main ${canDownload(g) ? 'btn-primary' : 'btn-gold'}`} disabled={busy.has(g.id)} onClick={() => download(g)}>
+                    {busy.has(g.id) ? <Loader2 className="spin" /> : canDownload(g) ? <Download /> : <Lock />} {t('gallery.download')}
                   </button>
                   <button className="btn btn-ghost btn-icon btn-sm" title={t('gallery.view')} aria-label={t('gallery.view')} onClick={() => navigate(`/pack/${g.id}`)}><Eye /></button>
                   {!own(g) && (
-                    <button className={`btn btn-icon btn-sm ${inLib(g) ? 'btn-lapis' : 'btn-ghost'}`} aria-pressed={inLib(g)}
+                    <button className={`btn btn-icon btn-sm ${inLib(g) ? 'btn-lapis' : 'btn-ghost'}`} aria-pressed={inLib(g)} disabled={busy.has(g.id)}
                       title={inLib(g) ? t('gallery.inLib') : t('gallery.save')} aria-label={inLib(g) ? t('gallery.inLib') : t('gallery.save')}
                       onClick={() => save(g)}>
-                      {inLib(g) ? <BookmarkCheck /> : <BookmarkPlus />}
+                      {busy.has(g.id) ? <Loader2 className="spin" /> : inLib(g) ? <BookmarkCheck /> : <BookmarkPlus />}
                     </button>
                   )}
                 </div>
