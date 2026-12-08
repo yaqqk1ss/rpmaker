@@ -107,7 +107,10 @@ export function Profile() {
     if (portalBusy) return;
     setPortalBusy(true);
     try { await openCustomerPortal(); }
-    catch { toast(t('profile.manageSubscriptionError'), 'err'); }
+    catch (ex) {
+      const code = ex instanceof Error ? ex.message : '';
+      toast(t(code === 'no_customer' ? 'profile.manageSubscriptionNoCustomer' : 'profile.manageSubscriptionError'), 'err');
+    }
     finally { setPortalBusy(false); }
   }
 

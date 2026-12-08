@@ -111,6 +111,7 @@ export const ru = {
     unlock: 'Разблокировать', unlocked: 'Пак разблокирован — можно редактировать', copyOf: 'из галереи · {author}',
     memberSince: 'с нами с {date}', planFree: 'Старт', planPro: 'Pro',
     manageSubscription: 'Управление подпиской', manageSubscriptionError: 'Не получилось открыть управление подпиской — попробуй чуть позже',
+    manageSubscriptionNoCustomer: 'У этого аккаунта нет привязанной оплаты в Paddle — Pro выдан не через покупку',
     lastEdit: 'последняя правка', changeAvatar: 'Сменить фото профиля', changeName: 'Изменить имя', name: 'Имя',
     avatarUpdated: 'Фото профиля обновлено', nameSaved: 'Имя сохранено',
     avatarBad: 'Не удалось загрузить фото — попробуй PNG, JPEG, WEBP или GIF до 10 МБ',

@@ -113,6 +113,7 @@ export const uk: typeof ru = {
     unlock: 'Розблокувати', unlocked: 'Пак розблоковано — можна редагувати', copyOf: 'з галереї · {author}',
     memberSince: 'з нами з {date}', planFree: 'Старт', planPro: 'Pro',
     manageSubscription: 'Керування підпискою', manageSubscriptionError: 'Не вдалося відкрити керування підпискою — спробуй трохи пізніше',
+    manageSubscriptionNoCustomer: 'У цього акаунту немає прив’язаної оплати в Paddle — Pro видано не через покупку',
     lastEdit: 'остання зміна', changeAvatar: 'Змінити фото профілю', changeName: 'Змінити ім’я', name: 'Ім’я',
     avatarUpdated: 'Фото профілю оновлено', nameSaved: 'Ім’я збережено',
     avatarBad: 'Не вдалося завантажити фото — спробуй PNG, JPEG, WEBP або GIF до 10 МБ',

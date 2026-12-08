@@ -1,4 +1,5 @@
 import { CheckoutEventNames, initializePaddle, type Environments, type Paddle } from '@paddle/paddle-js';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 
 /*
@@ -91,7 +92,16 @@ export async function openResetCheckout(user: { id: string; email: string }) {
  *  для этого не делаем, Paddle отдаёт готовую страницу. Ссылка одноразовая, минтится на каждый клик
  *  серверной функцией (supabase/functions/paddle-portal) — секретный ключ Paddle в клиент не попадает. */
 export async function openCustomerPortal() {
-  const { data, error } = await supabase.functions.invoke<{ url?: string; error?: string }>('paddle-portal');
-  if (error || !data?.url) throw new Error(data?.error ?? 'portal_failed');
+  const { data, error } = await supabase.functions.invoke<{ url?: string }>('paddle-portal');
+  if (error) {
+    // тело ответа функции ({ error: 'no_customer' | ... }) лежит в error.context (Response) —
+    // invoke() его не парсит сам, без этого наружу уходило бы общее "portal_failed" без причины
+    let code = 'portal_failed';
+    if (error instanceof FunctionsHttpError) {
+      try { code = (await error.context.json())?.error ?? code; } catch { /* тело не JSON */ }
+    }
+    throw new Error(code);
+  }
+  if (!data?.url) throw new Error('portal_failed');
   window.open(data.url, '_blank', 'noopener');
 }
