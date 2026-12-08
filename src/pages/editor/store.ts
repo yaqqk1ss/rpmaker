@@ -329,6 +329,23 @@ export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
   return out;
 }
 
+export interface Bounds { x0: number; y0: number; x1: number; y1: number }
+/** Прямоугольник непрозрачных пикселей слоя (x1/y1 не включая, как w/h) — используется для
+ *  примагничивания при перемещении; null, если слой полностью прозрачный */
+export function opaqueBounds(p: Pixels): Bounds | null {
+  let x0 = p.w, y0 = p.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < p.h; y++) {
+    for (let x = 0; x < p.w; x++) {
+      if (p.data[(y * p.w + x) * 4 + 3] === 0) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+}
+
 /** Увеличение/уменьшение содержимого вокруг произвольной точки (ax, ay) БЕЗ изменения размера
  *  холста (factor>1 — крупнее, <1 — мельче), с отдельным коэффициентом по X и Y — так угол можно
  *  тянуть свободно, как Free Transform в Фотошопе. То, что выходит за край, обрезается, освободившееся

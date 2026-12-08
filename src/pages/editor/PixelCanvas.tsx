@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, rectPoints, RGBA, scalePixelsFrom, shadePx, shiftPixels, useEditor,
+  blendPx, Bounds, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, opaqueBounds, rectPoints, RGBA, scalePixelsFrom, shadePx,
+  shiftPixels, useEditor,
 } from './store';
-import { Pixels, rgbaToHex } from '../../lib/textures';
+import { clonePixels, Pixels, rgbaToHex } from '../../lib/textures';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -13,8 +14,26 @@ interface Props {
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
 /** Экранный радиус (CSS px), в котором клик по углу холста считается захватом маркера */
 const HANDLE_GRAB_R = 14;
+/** Экранный порог (CSS px) примагничивания при перемещении слоя к краям/центру холста */
+const SNAP_PX = 8;
 
 const toImageData = (p: Pixels) => new ImageData(new Uint8ClampedArray(p.data), p.w, p.h);
+
+/** Подбирает сдвиг по одной оси так, чтобы ближайший край/центр слоя (baseEdges, до сдвига)
+ *  попал точно в одну из целевых линий (targets — края/центр холста). Возвращает скорректированный
+ *  сдвиг и позицию линии-подсказки для отрисовки, либо исходный сдвиг и null, если ничего не попало
+ *  в порог thresh (в тех же единицах, что и сами координаты). */
+function snapAxis(raw: number, baseEdges: number[], targets: number[], thresh: number): [number, number | null] {
+  let best: { adj: number; target: number } | null = null;
+  for (const e of baseEdges) {
+    const cur = e + raw;
+    for (const target of targets) {
+      const adj = target - cur;
+      if (Math.abs(adj) <= thresh && (!best || Math.abs(adj) < Math.abs(best.adj))) best = { adj, target };
+    }
+  }
+  return best ? [raw + best.adj, best.target] : [raw, null];
+}
 
 /** Холст: отрисовка текстуры с увеличением, сетка, курсор и все инструменты */
 export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
@@ -32,14 +51,24 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const [hoverHandle, setHoverHandle] = useState<Corner | null>(null);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const move = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const move = useRef<{ x: number; y: number; dx: number; dy: number; guideX: number | null; guideY: number | null } | null>(null);
   const resize = useRef<{ corner: Corner; x: number; y: number; ax: number; ay: number; fx: number; fy: number } | null>(null);
   const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
+  // Сессия перемещения (Ctrl+T) может состоять из нескольких отдельных перетаскиваний подряд
+  // (взял — утащил за край — отпустил — взял снова — вернул на место). moveBase — пиксели слоя
+  // на МОМЕНТ НАЧАЛА сессии, moveTotal — суммарный сдвиг от него; каждое отпускание пересчитывает
+  // слой заново от этой базы, а не от уже обрезанного по краю холста кадра — иначе то, что вышло
+  // за край при первом перетаскивании, терялось навсегда и не возвращалось обратно.
+  const moveBase = useRef<Pixels | null>(null);
+  const moveTotal = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  // Граница непрозрачного содержимого слоя на момент захвата — цели для примагничивания при доводке
+  const moveBounds = useRef<Bounds | null>(null);
 
   const pixels = useEditor((s) => s.pixels);
   const path = useEditor((s) => s.path);
   const original = useEditor((s) => s.original);
   const layers = useEditor((s) => s.layers);
+  const activeLayerId = useEditor((s) => s.activeLayerId);
   const moveActive = useEditor((s) => s.moveActive);
   const rev = useEditor((s) => s.rev);
   const zoom = useEditor((s) => s.zoom);
@@ -50,6 +79,9 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const mirror = useEditor((s) => s.mirror);
 
   useEffect(() => { if (!moveActive) setHoverHandle(null); }, [moveActive]);
+  // Конец сессии перемещения (выключили инструмент) или смена активного слоя — начинать
+  // следующий захват заново, от свежей базы
+  useEffect(() => { moveBase.current = null; moveTotal.current = { dx: 0, dy: 0 }; }, [moveActive, activeLayerId]);
 
   /* ---------- Подбор масштаба под окно при открытии текстуры ---------- */
   useEffect(() => {
@@ -129,6 +161,16 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
         ctx.drawImage(bufActiveRef.current, dx, dy, c.width * rs.fx, c.height * rs.fy);
       }
       ctx.drawImage(bufAboveRef.current, 0, 0, c.width, c.height);
+    }
+
+    // линии-подсказки примагничивания при перемещении (к краям/центру холста)
+    if (mv && (mv.guideX != null || mv.guideY != null)) {
+      ctx.strokeStyle = '#ff5fc1';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      if (mv.guideX != null) { ctx.beginPath(); ctx.moveTo(mv.guideX * zoom + 0.5, 0); ctx.lineTo(mv.guideX * zoom + 0.5, c.height); ctx.stroke(); }
+      if (mv.guideY != null) { ctx.beginPath(); ctx.moveTo(0, mv.guideY * zoom + 0.5); ctx.lineTo(c.width, mv.guideY * zoom + 0.5); ctx.stroke(); }
+      ctx.setLineDash([]);
     }
 
     // маркеры по углам — видны в режиме перемещения/трансформации (Ctrl+T), тянуть за угол
@@ -253,14 +295,27 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
     useEditor.getState().snapshot();
+    // первый захват в сессии — запоминаем состояние ДО сдвигов (см. moveBase выше)
+    if (!moveBase.current) { moveBase.current = clonePixels(p); moveTotal.current = { dx: 0, dy: 0 }; }
+    moveBounds.current = opaqueBounds(p);
     prepareLayerSplit();
-    move.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    move.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, guideX: null, guideY: null };
   }
   function doMove(e: React.PointerEvent) {
     const mv = move.current;
     if (!mv) return;
-    mv.dx = Math.round((e.clientX - mv.x) / zoom);
-    mv.dy = Math.round((e.clientY - mv.y) / zoom);
+    let dx = Math.round((e.clientX - mv.x) / zoom);
+    let dy = Math.round((e.clientY - mv.y) / zoom);
+    let guideX: number | null = null, guideY: number | null = null;
+    const p = useEditor.getState().pixels;
+    const b = moveBounds.current;
+    // Alt — временно отключить примагничивание, как в Photoshop/Figma
+    if (p && b && !e.altKey) {
+      const thresh = Math.max(1, SNAP_PX / zoom);
+      [dx, guideX] = snapAxis(dx, [b.x0, b.x1, (b.x0 + b.x1) / 2], [0, p.w, p.w / 2], thresh);
+      [dy, guideY] = snapAxis(dy, [b.y0, b.y1, (b.y0 + b.y1) / 2], [0, p.h, p.h / 2], thresh);
+    }
+    mv.dx = dx; mv.dy = dy; mv.guideX = guideX; mv.guideY = guideY;
     render();
   }
   function endMove() {
@@ -268,8 +323,10 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (!mv) return;
     move.current = null;
     if (!mv.dx && !mv.dy) { render(); return; } // никуда не сдвинули — отменять нечего, просто убрать превью
+    moveTotal.current.dx += mv.dx;
+    moveTotal.current.dy += mv.dy;
     const p = useEditor.getState().pixels!;
-    p.data.set(shiftPixels(p, mv.dx, mv.dy).data);
+    p.data.set(shiftPixels(moveBase.current!, moveTotal.current.dx, moveTotal.current.dy).data);
     useEditor.getState().touch();
     onStrokeEnd();
   }
