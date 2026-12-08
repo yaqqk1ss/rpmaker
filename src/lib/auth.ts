@@ -160,6 +160,11 @@ export const authApi = {
     });
     if (error) throw mapAuthError(error, 'generic');
     if (!data.user) throw new AuthError('form', 'generic');
+    // Supabase не говорит прямо "такой email уже есть" (анти-энумерация): для уже
+    // зарегистрированной (в т.ч. неподтверждённой) почты signUp() всё равно отвечает 200,
+    // без ошибки и без сессии, письмо повторно не шлёт — отличить можно только по пустому
+    // identities. Без этой проверки это выглядело бы как новая регистрация с "письмо не пришло".
+    if (data.user.identities && data.user.identities.length === 0) throw new AuthError('email', 'exists');
     if (!data.session) return 'pendingConfirmation';
 
     const u = await fetchProfileRetry(data.user.id);
