@@ -329,25 +329,30 @@ export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
   return out;
 }
 
-/** Увеличение/уменьшение содержимого вокруг центра холста БЕЗ изменения его размера (factor>1 —
- *  крупнее, <1 — мельче) — то, что выходит за край, обрезается, освободившееся место прозрачно.
- *  Берём пиксель результата и ищем, откуда он взялся в исходнике (обратное отображение), поэтому
- *  при уменьшении нет дыр, а при увеличении — честный ближайший сосед, без блюра. */
-export function scalePixels(p: Pixels, factor: number): Pixels {
+/** Увеличение/уменьшение содержимого вокруг произвольной точки (ax, ay) БЕЗ изменения размера
+ *  холста (factor>1 — крупнее, <1 — мельче), с отдельным коэффициентом по X и Y — так угол можно
+ *  тянуть свободно, как Free Transform в Фотошопе. То, что выходит за край, обрезается, освободившееся
+ *  место прозрачно. Берём пиксель результата и ищем, откуда он взялся в исходнике (обратное
+ *  отображение), поэтому при уменьшении нет дыр, а при увеличении — честный ближайший сосед, без блюра. */
+export function scalePixelsFrom(p: Pixels, factorX: number, factorY: number, ax: number, ay: number): Pixels {
   const out: Pixels = { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data.length) };
-  if (factor <= 0) return out;
-  const cx = p.w / 2, cy = p.h / 2;
+  if (factorX <= 0 || factorY <= 0) return out;
   for (let y = 0; y < p.h; y++) {
-    const sy = Math.floor(cy + (y + 0.5 - cy) / factor);
+    const sy = Math.floor(ay + (y + 0.5 - ay) / factorY);
     if (sy < 0 || sy >= p.h) continue;
     for (let x = 0; x < p.w; x++) {
-      const sx = Math.floor(cx + (x + 0.5 - cx) / factor);
+      const sx = Math.floor(ax + (x + 0.5 - ax) / factorX);
       if (sx < 0 || sx >= p.w) continue;
       const di = (y * p.w + x) * 4, si = (sy * p.w + sx) * 4;
       out.data[di] = p.data[si]; out.data[di + 1] = p.data[si + 1]; out.data[di + 2] = p.data[si + 2]; out.data[di + 3] = p.data[si + 3];
     }
   }
   return out;
+}
+
+/** Масштаб вокруг центра холста — частный случай scalePixelsFrom для кнопок +/- на тулбаре. */
+export function scalePixels(p: Pixels, factor: number): Pixels {
+  return scalePixelsFrom(p, factor, factor, p.w / 2, p.h / 2);
 }
 
 /**

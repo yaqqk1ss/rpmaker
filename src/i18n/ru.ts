@@ -146,7 +146,7 @@ export const ru = {
   editor: {
     back: 'Профиль', saving: 'Сохраняю…', saved: 'Сохранено', undo: 'Отменить (Ctrl+Z)', redo: 'Повторить (Ctrl+Y)', export: 'Экспорт',
     textures: 'Текстуры', findInPack: 'Найти в паке', all: 'Все', emptyLeft: 'Пак пустой. Нажми «Добавить» и выбери, что перерисовать.',
-    tools: 'Инструменты', size: 'Размер', sizeN: 'Размер {n}', sizeCustom: 'Свой размер кисти', filled: 'Залитый', move: 'Переместить слой', scaleUp: 'Увеличить слой', scaleDown: 'Уменьшить слой', mirror: 'Зеркало', mirrorTip: 'Зеркально (M)', grid: 'Сетка', gridTip: 'Сетка (T)',
+    tools: 'Инструменты', size: 'Размер', sizeN: 'Размер {n}', sizeCustom: 'Свой размер кисти', filled: 'Залитый', move: 'Трансформация (перетащить — переместить, за угол — изменить размер)', scaleUp: 'Увеличить слой', scaleDown: 'Уменьшить слой', mirror: 'Зеркало', mirrorTip: 'Зеркально (M)', grid: 'Сетка', gridTip: 'Сетка (T)',
     zoomOut: 'Уменьшить', zoomIn: 'Увеличить',
     original: 'Оригинал', holdToCompare: 'Удерживай, чтобы сравнить', reset: 'Сбросить', png: 'PNG', hd: 'HD ×2', hdTip: 'Увеличить разрешение в 2 раза',
     emptyTitleNone: 'Что перерисуем первым?', emptyTitleSome: 'Выбери текстуру слева',

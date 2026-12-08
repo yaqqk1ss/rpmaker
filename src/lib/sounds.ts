@@ -79,6 +79,14 @@ export function blobToDataURL(blob: Blob): Promise<string> {
  * Небольшой подобранный вручную список часто встречающихся звуков игры (не весь каталог
  * ванильных звуков — это отдельная большая система, которую мы сознательно не стали строить
  * в этом раунде). Путь — относительно assets/minecraft/sounds/.
+ *
+ * ВАЖНО: это РЕАЛЬНЫЕ пути файлов в игре (проверены по asset index Mojang для 1.16.5 и 1.21.4),
+ * а не пути, угаданные по именам звуковых событий (sound events) из sounds.json — у многих
+ * событий имя не совпадает с путём файла (осталось с дорефакторинга звуков в 1.9, напр.
+ * "block.note_block.harp" физически лежит в note/harp.ogg, а не в block/note_block/harp.ogg),
+ * а у многих звуков несколько пронумерованных вариантов (напр. crit1..3.ogg) — здесь просто
+ * взят первый. Список путей продублирован в electron/main.cjs (SOUND_CATALOG_PATHS) для
+ * докачки через asset index — держать оба списка синхронизированными при изменении.
  */
 /** Ванильный .ogg по пути — тот же звук, что реально играет в игре (кэшируется, нужен Electron) */
 const vanillaSoundCache = new Map<string, Promise<string | null>>();
@@ -95,25 +103,25 @@ export function readVanillaSound(version: string, path: string): Promise<string 
 
 export interface SoundCatalogEntry { id: string; path: string; group: string }
 export const SOUND_CATALOG: SoundCatalogEntry[] = [
-  { id: 'uiClick', path: 'ui/button/click.ogg', group: 'ui' },
-  { id: 'levelup', path: 'entity/player/levelup.ogg', group: 'player' },
-  { id: 'playerHurt', path: 'entity/player/hurt.ogg', group: 'player' },
-  { id: 'xpPickup', path: 'entity/experience_orb/pickup.ogg', group: 'player' },
-  { id: 'itemPickup', path: 'entity/item/pickup.ogg', group: 'player' },
-  { id: 'crit', path: 'entity/player/attack/crit.ogg', group: 'player' },
-  { id: 'totem', path: 'item/totem/use.ogg', group: 'player' },
-  { id: 'eat', path: 'entity/generic/eat.ogg', group: 'player' },
-  { id: 'drink', path: 'entity/generic/drink.ogg', group: 'player' },
+  { id: 'uiClick', path: 'random/click.ogg', group: 'ui' },
+  { id: 'levelup', path: 'random/levelup.ogg', group: 'player' },
+  { id: 'playerHurt', path: 'damage/hit1.ogg', group: 'player' },
+  { id: 'xpPickup', path: 'random/orb.ogg', group: 'player' },
+  { id: 'itemPickup', path: 'random/pop.ogg', group: 'player' },
+  { id: 'crit', path: 'entity/player/attack/crit1.ogg', group: 'player' },
+  { id: 'totem', path: 'item/totem/use_totem.ogg', group: 'player' },
+  { id: 'eat', path: 'random/eat1.ogg', group: 'player' },
+  { id: 'drink', path: 'random/drink.ogg', group: 'player' },
   { id: 'chestOpen', path: 'block/chest/open.ogg', group: 'blocks' },
-  { id: 'chestClose', path: 'block/chest/close.ogg', group: 'blocks' },
-  { id: 'anvilUse', path: 'block/anvil/use.ogg', group: 'blocks' },
-  { id: 'noteBlock', path: 'block/note_block/harp.ogg', group: 'blocks' },
-  { id: 'villagerYes', path: 'entity/villager/yes.ogg', group: 'mobs' },
-  { id: 'villagerNo', path: 'entity/villager/no.ogg', group: 'mobs' },
-  { id: 'villagerTrade', path: 'entity/villager/trade.ogg', group: 'mobs' },
-  { id: 'creeperPrimed', path: 'entity/creeper/primed.ogg', group: 'mobs' },
-  { id: 'explosion', path: 'entity/generic/explode.ogg', group: 'mobs' },
-  { id: 'zombieAmbient', path: 'entity/zombie/ambient.ogg', group: 'mobs' },
-  { id: 'dragonGrowl', path: 'entity/ender_dragon/growl.ogg', group: 'mobs' },
-  { id: 'menuMusic', path: 'music/game/menu.ogg', group: 'music' },
+  { id: 'chestClose', path: 'block/chest/close1.ogg', group: 'blocks' },
+  { id: 'anvilUse', path: 'random/anvil_use.ogg', group: 'blocks' },
+  { id: 'noteBlock', path: 'note/harp.ogg', group: 'blocks' },
+  { id: 'villagerYes', path: 'mob/villager/yes1.ogg', group: 'mobs' },
+  { id: 'villagerNo', path: 'mob/villager/no1.ogg', group: 'mobs' },
+  { id: 'villagerTrade', path: 'mob/villager/haggle1.ogg', group: 'mobs' },
+  { id: 'creeperPrimed', path: 'mob/creeper/say1.ogg', group: 'mobs' },
+  { id: 'explosion', path: 'random/explode1.ogg', group: 'mobs' },
+  { id: 'zombieAmbient', path: 'mob/zombie/say1.ogg', group: 'mobs' },
+  { id: 'dragonGrowl', path: 'mob/enderdragon/growl1.ogg', group: 'mobs' },
+  { id: 'menuMusic', path: 'music/menu/beginning_2.ogg', group: 'music' },
 ];

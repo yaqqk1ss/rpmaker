@@ -14,6 +14,17 @@ const PROD_URL = 'https://rpmaker-woad.vercel.app';
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const TEX_PREFIX = 'assets/minecraft/textures/';
 const SOUND_PREFIX = 'assets/minecraft/sounds/';
+// Звуки не лежат в client.jar (он содержит только текстуры встроенного ресурспака) — игра
+// раздаёт их отдельно через asset index + CDN resources.download.minecraft.net. Качать весь
+// индекс (3000+ файлов) не нужно — для ховер-прослушивания в панели звуков хватает того же
+// небольшого списка, что в src/lib/sounds.ts (SOUND_CATALOG) — держать оба списка в синхроне.
+const SOUND_CATALOG_PATHS = [
+  'random/click.ogg', 'random/levelup.ogg', 'damage/hit1.ogg', 'random/orb.ogg', 'random/pop.ogg',
+  'entity/player/attack/crit1.ogg', 'item/totem/use_totem.ogg', 'random/eat1.ogg', 'random/drink.ogg',
+  'block/chest/open.ogg', 'block/chest/close1.ogg', 'random/anvil_use.ogg', 'note/harp.ogg',
+  'mob/villager/yes1.ogg', 'mob/villager/no1.ogg', 'mob/villager/haggle1.ogg', 'mob/creeper/say1.ogg',
+  'random/explode1.ogg', 'mob/zombie/say1.ogg', 'mob/enderdragon/growl1.ogg', 'music/menu/beginning_2.ogg',
+];
 
 // Ручная папка (можно положить свои jar/zip) и кэш автозагрузки
 const MANUAL_DIR = app.isPackaged ? path.join(process.resourcesPath, 'vanilla') : path.join(__dirname, '..', 'vanilla');
@@ -188,7 +199,8 @@ async function downloadVersion(id) {
   const jar = Buffer.concat(chunks);
   if (crypto.createHash('sha1').update(jar).digest('hex') !== client.sha1) throw new Error('checksum');
 
-  // оставляем только текстуры и version.json — так кэш в 4–5 раз меньше jar
+  // оставляем только текстуры и version.json — так кэш в 4–5 раз меньше jar. Звуки сюда не
+  // попадают, в jar их физически нет (см. SOUND_CATALOG_PATHS) — докачиваются отдельно ниже
   send({ stage: 'extract', received, total: client.size });
   const src = await JSZip.loadAsync(jar);
   const out = new JSZip();
@@ -198,6 +210,21 @@ async function downloadVersion(id) {
       out.file(name, await f.async('nodebuffer'));
     }
   }
+
+  // небольшой набор звуков для предпрослушивания (см. SOUND_CATALOG_PATHS) — необязателен:
+  // если индекс ассетов недоступен или какого-то файла не нашлось, текстуры всё равно скачаются
+  try {
+    send({ stage: 'extract', received, total: client.size });
+    const assetIndex = await (await fetch(meta.assetIndex.url)).json();
+    for (const rel of SOUND_CATALOG_PATHS) {
+      const obj = assetIndex.objects?.['minecraft/sounds/' + rel];
+      if (!obj?.hash) continue;
+      const r = await fetch(`https://resources.download.minecraft.net/${obj.hash.slice(0, 2)}/${obj.hash}`);
+      if (!r.ok) continue;
+      out.file(SOUND_PREFIX + rel, Buffer.from(await r.arrayBuffer()));
+    }
+  } catch { /* звуки необязательны для работы редактора текстур */ }
+
   const bytes = await out.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
   const target = path.join(CACHE_DIR, `${id}.zip`);
   fs.writeFileSync(target + '.part', bytes);
@@ -205,9 +232,25 @@ async function downloadVersion(id) {
   send({ stage: 'done', received, total: client.size });
 }
 
-/** Гарантирует, что текстуры версии есть на диске. Возвращает { ok, format } */
+/** Есть ли в источнике хотя бы один звуковой файл — у кэшей, скачанных ДО того, как автозагрузка
+ *  стала сохранять звуки (см. downloadVersion), их нет вообще, хотя сам файл кэша уже существует */
+async function hasSounds(src) {
+  try {
+    if (src.type === 'folder') return fs.existsSync(path.join(src.file, SOUND_PREFIX));
+    const zip = await openZip(src.file);
+    return Object.keys(zip.files).some((n) => n.startsWith(SOUND_PREFIX) && n.endsWith('.ogg'));
+  } catch { return false; }
+}
+
+/** Гарантирует, что текстуры и звуки версии есть на диске. Возвращает { ok, format } */
 ipcMain.handle('vanilla:ensure', async (_e, id) => {
   let src = listSources().find((s) => s.id === id);
+  // старый автокэш без звуков (см. hasSounds) — перескачиваем, чтобы подтянуть .ogg
+  if (src && src.kind === 'auto' && !(await hasSounds(src))) {
+    zipCache.delete(src.file);
+    try { fs.unlinkSync(src.file); } catch { /* уже нет файла — не страшно */ }
+    src = null;
+  }
   if (!src) {
     if (!downloads.has(id)) downloads.set(id, downloadVersion(id).finally(() => downloads.delete(id)));
     try { await downloads.get(id); } catch (e) {

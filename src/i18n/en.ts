@@ -148,7 +148,7 @@ export const en: typeof ru = {
   editor: {
     back: 'Profile', saving: 'Saving…', saved: 'Saved', undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)', export: 'Export',
     textures: 'Textures', findInPack: 'Find in pack', all: 'All', emptyLeft: 'The pack is empty. Click “Add” and choose what to repaint.',
-    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', sizeCustom: 'Custom brush size', filled: 'Filled', move: 'Move layer', scaleUp: 'Enlarge layer', scaleDown: 'Shrink layer', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
+    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', sizeCustom: 'Custom brush size', filled: 'Filled', move: 'Transform layer (drag to move, corner to resize)', scaleUp: 'Enlarge layer', scaleDown: 'Shrink layer', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
     zoomOut: 'Zoom out', zoomIn: 'Zoom in',
     original: 'Original', holdToCompare: 'Hold to compare', reset: 'Reset', png: 'PNG', hd: 'HD ×2', hdTip: 'Double the resolution',
     emptyTitleNone: 'What shall we repaint first?', emptyTitleSome: 'Pick a texture on the left',

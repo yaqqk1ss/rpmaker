@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, rectPoints, RGBA, shadePx, shiftPixels, useEditor,
+  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, rectPoints, RGBA, scalePixelsFrom, shadePx, shiftPixels, useEditor,
 } from './store';
-import { rgbaToHex } from '../../lib/textures';
+import { Pixels, rgbaToHex } from '../../lib/textures';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -10,16 +10,30 @@ interface Props {
   onStrokeEnd(): void;
 }
 
+type Corner = 'tl' | 'tr' | 'bl' | 'br';
+/** Экранный радиус (CSS px), в котором клик по углу холста считается захватом маркера */
+const HANDLE_GRAB_R = 14;
+
+const toImageData = (p: Pixels) => new ImageData(new Uint8ClampedArray(p.data), p.w, p.h);
+
 /** Холст: отрисовка текстуры с увеличением, сетка, курсор и все инструменты */
 export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bufRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  // Буферы перетаскивания/трансформации: активный слой — отдельно от остальных, чтобы во время
+  // перемещения/изменения размера двигался визуально ТОЛЬКО он, а не весь композит (баг, когда
+  // при перетаскивании все слои тащились вместе, хотя пиксели реально сдвигался только у активного).
+  const bufBelowRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  const bufActiveRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  const bufAboveRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
   const [hover, setHover] = useState<[number, number] | null>(null);
+  const [hoverHandle, setHoverHandle] = useState<Corner | null>(null);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const move = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const resize = useRef<{ corner: Corner; x: number; y: number; ax: number; ay: number; fx: number; fy: number } | null>(null);
   const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
 
   const pixels = useEditor((s) => s.pixels);
@@ -35,6 +49,8 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const primary = useEditor((s) => s.primary);
   const mirror = useEditor((s) => s.mirror);
 
+  useEffect(() => { if (!moveActive) setHoverHandle(null); }, [moveActive]);
+
   /* ---------- Подбор масштаба под окно при открытии текстуры ---------- */
   useEffect(() => {
     if (!pixels || !wrapRef.current) return;
@@ -46,30 +62,86 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pixels?.w, pixels?.h, path]);
 
+  /** Разложить слои на три кэш-канваса перед началом перемещения/трансформации: то, что НИЖЕ
+   *  активного слоя, сам активный слой (без компоновки с другими) и то, что ВЫШЕ него. Во время
+   *  перетаскивания/ресайза двигается превью только буфера активного слоя — соседние слои рисуются
+   *  статично поверх/под ним, поэтому визуально тащится именно и только тот слой, который тянут. */
+  const prepareLayerSplit = useCallback(() => {
+    const { layers: ls, activeLayerId, pixels: p } = useEditor.getState();
+    if (!p) return;
+    const w = p.w, h = p.h;
+    const belowC = bufBelowRef.current, activeC = bufActiveRef.current, aboveC = bufAboveRef.current;
+    belowC.width = w; belowC.height = h;
+    activeC.width = w; activeC.height = h;
+    aboveC.width = w; aboveC.height = h;
+    const belowCtx = belowC.getContext('2d')!, activeCtx = activeC.getContext('2d')!, aboveCtx = aboveC.getContext('2d')!;
+    belowCtx.clearRect(0, 0, w, h);
+    aboveCtx.clearRect(0, 0, w, h);
+    if (ls.length > 1) {
+      const idx = ls.findIndex((l) => l.id === activeLayerId);
+      const below = ls.slice(0, Math.max(idx, 0)).filter((l) => l.visible);
+      const above = ls.slice(idx + 1).filter((l) => l.visible);
+      if (below.length) belowCtx.putImageData(toImageData(compositeLayers(below)), 0, 0);
+      if (above.length) aboveCtx.putImageData(toImageData(compositeLayers(above)), 0, 0);
+    }
+    activeCtx.putImageData(toImageData(p), 0, 0);
+  }, []);
+
   /* ---------- Отрисовка ----------
-   * Во время перемещения слоя (move.current) буфер НЕ пересобирается на каждое
-   * движение мыши — это O(w×h) на пиксельные данные плюс компоновка слоёв, и на
-   * большом холсте (после апскейла под фото) при 60+ событиях в секунду ощутимо
-   * подвисает. Пока идёт перетаскивание, буфер просто рисуется со сдвигом
-   * (дешёвый blit), а реальный сдвиг пикселей считается один раз на отпускании. */
+   * Во время перемещения/изменения размера (move.current / resize.current) ничего ТЯЖЁЛОГО не
+   * пересчитывается на каждое движение мыши (ни shiftPixels/scalePixelsFrom, ни компоновка
+   * слоёв) — это O(w×h) на пиксельные данные, и на большом холсте (после апскейла под фото) при
+   * 60+ событиях в секунду ощутимо подвисает. Вместо этого буфер активного слоя (см.
+   * prepareLayerSplit) просто рисуется со сдвигом/растяжением (дешёвый blit) над статичными
+   * буферами соседних слоёв, а реальный пересчёт пикселей — один раз на отпускании. */
   const render = useCallback(() => {
     const c = canvasRef.current;
     const buf = bufRef.current;
     const mv = move.current;
-    if (!mv) {
+    const rs = resize.current;
+    const dragging = mv || rs;
+
+    let w: number, h: number;
+    if (!dragging) {
       const src = showOriginal && original ? original : layers.length > 1 ? compositeLayers(layers) : pixels;
       if (!src) return;
       buf.width = src.w; buf.height = src.h;
-      buf.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(src.data), src.w, src.h), 0, 0);
+      buf.getContext('2d')!.putImageData(toImageData(src), 0, 0);
+      w = buf.width; h = buf.height;
+    } else {
+      w = bufActiveRef.current.width; h = bufActiveRef.current.height;
     }
-    const w = buf.width, h = buf.height;
     if (!c || !w) return;
 
     c.width = w * zoom; c.height = h * zoom;
     const ctx = c.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.drawImage(buf, (mv?.dx ?? 0) * zoom, (mv?.dy ?? 0) * zoom, c.width, c.height);
+
+    if (!dragging) {
+      ctx.drawImage(buf, 0, 0, c.width, c.height);
+    } else {
+      ctx.drawImage(bufBelowRef.current, 0, 0, c.width, c.height);
+      if (mv) {
+        ctx.drawImage(bufActiveRef.current, mv.dx * zoom, mv.dy * zoom, c.width, c.height);
+      } else if (rs) {
+        const dx = (rs.ax * (1 - rs.fx)) * zoom, dy = (rs.ay * (1 - rs.fy)) * zoom;
+        ctx.drawImage(bufActiveRef.current, dx, dy, c.width * rs.fx, c.height * rs.fy);
+      }
+      ctx.drawImage(bufAboveRef.current, 0, 0, c.width, c.height);
+    }
+
+    // маркеры по углам — видны в режиме перемещения/трансформации (Ctrl+T), тянуть за угол
+    // можно, как Free Transform в Фотошопе, чтобы увеличить/уменьшить слой
+    if (moveActive && !showOriginal) {
+      const corners: [Corner, number, number][] = [['tl', 0, 0], ['tr', c.width, 0], ['bl', 0, c.height], ['br', c.width, c.height]];
+      for (const [cr, hx, hy] of corners) {
+        ctx.fillStyle = hoverHandle === cr || rs?.corner === cr ? '#5b7cff' : '#fff';
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(hx, hy, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
 
     // предпросмотр линии/прямоугольника
     const st = stroke.current;
@@ -109,7 +181,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       ctx.lineWidth = 2;
       for (const [x, y] of pts) ctx.strokeRect(x * zoom + 1, y * zoom + 1, zoom - 2, zoom - 2);
     }
-  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror]);
+  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror, moveActive, hoverHandle]);
 
   useEffect(render, [render, rev]);
 
@@ -181,6 +253,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
     useEditor.getState().snapshot();
+    prepareLayerSplit();
     move.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
   }
   function doMove(e: React.PointerEvent) {
@@ -200,14 +273,65 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     useEditor.getState().touch();
     onStrokeEnd();
   }
-  /** Переключение окна (Alt+Tab) посреди перетаскивания — pointercancel не всегда долетает,
-   *  поэтому на потере фокуса сами отменяем сдвиг, а не тихо обрезаем его при возврате */
+
+  /** Угол, за который сейчас можно схватиться мышью (экранные координаты, радиус HANDLE_GRAB_R) */
+  function handleAt(e: React.PointerEvent): Corner | null {
+    if (!moveActive || !canvasRef.current) return null;
+    const r = canvasRef.current.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const corners: [Corner, number, number][] = [['tl', 0, 0], ['tr', r.width, 0], ['bl', 0, r.height], ['br', r.width, r.height]];
+    for (const [c, hx, hy] of corners) if (Math.hypot(px - hx, py - hy) <= HANDLE_GRAB_R) return c;
+    return null;
+  }
+  /** Тянуть за угол — изменить размер содержимого активного слоя относительно противоположного
+   *  угла (Free Transform из Фотошопа); Shift — сохранить пропорции */
+  function beginResize(e: React.PointerEvent, corner: Corner) {
+    const p = useEditor.getState().pixels;
+    if (!p) return;
+    e.preventDefault();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    useEditor.getState().snapshot();
+    prepareLayerSplit();
+    const ax = corner === 'tl' || corner === 'bl' ? p.w : 0;
+    const ay = corner === 'tl' || corner === 'tr' ? p.h : 0;
+    resize.current = { corner, x: e.clientX, y: e.clientY, ax, ay, fx: 1, fy: 1 };
+  }
+  function doResize(e: React.PointerEvent) {
+    const rs = resize.current;
+    const p = useEditor.getState().pixels;
+    if (!rs || !p) return;
+    const cornerX = rs.corner === 'tl' || rs.corner === 'bl' ? 0 : p.w;
+    const cornerY = rs.corner === 'tl' || rs.corner === 'tr' ? 0 : p.h;
+    const spanX = cornerX - rs.ax, spanY = cornerY - rs.ay;
+    const newSpanX = cornerX + (e.clientX - rs.x) / zoom - rs.ax;
+    const newSpanY = cornerY + (e.clientY - rs.y) / zoom - rs.ay;
+    const MIN_F = 0.05, MAX_F = 8;
+    let fx = spanX === 0 ? 1 : Math.max(MIN_F, Math.min(MAX_F, newSpanX / spanX));
+    let fy = spanY === 0 ? 1 : Math.max(MIN_F, Math.min(MAX_F, newSpanY / spanY));
+    if (e.shiftKey) { const f = Math.max(fx, fy); fx = f; fy = f; } // пропорционально
+    rs.fx = fx; rs.fy = fy;
+    render();
+  }
+  function endResize() {
+    const rs = resize.current;
+    if (!rs) return;
+    resize.current = null;
+    if (rs.fx === 1 && rs.fy === 1) { render(); return; } // не растягивали — отменять нечего
+    const p = useEditor.getState().pixels!;
+    p.data.set(scalePixelsFrom(p, rs.fx, rs.fy, rs.ax, rs.ay).data);
+    useEditor.getState().touch();
+    onStrokeEnd();
+  }
+
+  /** Переключение окна (Alt+Tab) посреди перетаскивания/ресайза — pointercancel не всегда долетает,
+   *  поэтому на потере фокуса сами отменяем изменение, а не тихо обрезаем его при возврате */
   useEffect(() => {
     const onBlur = () => {
-      // пиксели во время перетаскивания не трогаем (см. doMove) — достаточно сбросить
-      // превью-сдвиг, откатывать нечего
-      if (!move.current) return;
+      // пиксели во время перетаскивания не трогаем (см. doMove/doResize) — достаточно сбросить
+      // превью, откатывать нечего
+      if (!move.current && !resize.current) return;
       move.current = null;
+      resize.current = null;
       render();
     };
     window.addEventListener('blur', onBlur);
@@ -218,7 +342,11 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   function onDown(e: React.PointerEvent) {
     if (!pixels) return;
     if (e.button === 1) { beginPan(e); return; }
-    if (moveActive) { beginMove(e); return; }
+    if (moveActive) {
+      const h = handleAt(e);
+      if (h) beginResize(e, h); else beginMove(e);
+      return;
+    }
     if (showOriginal) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -252,6 +380,8 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (!pixels) return;
     if (pan.current) { doPan(e); return; }
     if (move.current) { doMove(e); return; }
+    if (resize.current) { doResize(e); return; }
+    if (moveActive) setHoverHandle(handleAt(e));
     const [x, y] = toCell(e);
     setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
     const st = stroke.current;
@@ -287,6 +417,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   function onUp() {
     if (pan.current) { endPan(); return; }
     if (move.current) { endMove(); return; }
+    if (resize.current) { endResize(); return; }
     const st = stroke.current;
     if (!st) return;
     const s = useEditor.getState();
@@ -326,7 +457,11 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  const cursor = panning ? 'grabbing' : moveActive ? 'move' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+  const resizeCursor: Record<Corner, string> = { tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize' };
+  const activeCorner = resize.current?.corner ?? hoverHandle;
+  const cursor = panning ? 'grabbing'
+    : activeCorner ? resizeCursor[activeCorner]
+      : moveActive ? 'move' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
 
   return (
     <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>
@@ -340,7 +475,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => { setHover(null); setHoverHandle(null); }}
           />
           {showOriginal && <span className="canvas-badge">{t('editor.original')}</span>}
         </div>
