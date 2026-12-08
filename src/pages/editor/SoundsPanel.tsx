@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crown, Music2, Play, RotateCcw, Upload, Loader2 } from 'lucide-react';
+import { Crown, Music2, Play, RotateCcw, Square, Upload, Loader2 } from 'lucide-react';
 import { Pack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
 import {
@@ -100,31 +100,66 @@ export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void
 function SoundEditModal({ pack, entry, buffer, onClose }: { pack: Pack; entry: SoundCatalogEntry; buffer: AudioBuffer | null; onClose(): void }) {
   const t = useT();
   const setSound = usePacks((s) => s.setSound);
+  const custom = pack.sounds?.[entry.path];
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
   const [gain, setGain] = useState(1);
   const [fadeIn, setFadeIn] = useState(0);
   const [fadeOut, setFadeOut] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [playing, setPlaying] = useState<'new' | 'current' | null>(null);
+  const [playhead, setPlayhead] = useState<number | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => { if (buffer) setEnd(bufferDuration(buffer)); }, [buffer]);
-  useEffect(() => () => { ctxRef.current?.close(); }, []);
+
+  function stopAll() {
+    if (rafRef.current != null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    ctxRef.current?.close();
+    ctxRef.current = null;
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setPlaying(null);
+    setPlayhead(null);
+  }
+  useEffect(() => stopAll, []);
 
   const processed = useMemo(() => {
     if (!buffer) return null;
     return applyEffects(trimBuffer(buffer, start, Math.max(start + 0.05, end)), { gain, fadeIn, fadeOut });
   }, [buffer, start, end, gain, fadeIn, fadeOut]);
 
-  function preview() {
+  function previewNew() {
     if (!processed) return;
-    ctxRef.current?.close();
+    stopAll();
     const ctx = new AudioContext();
     ctxRef.current = ctx;
     const src = ctx.createBufferSource();
     src.buffer = processed;
     src.connect(ctx.destination);
     src.start();
+    setPlaying('new');
+    const dur = bufferDuration(processed);
+    const tick = () => {
+      if (ctxRef.current !== ctx) return;
+      const elapsed = ctx.currentTime;
+      if (elapsed >= dur) { stopAll(); return; }
+      setPlayhead(start + elapsed);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }
+
+  function previewCurrent() {
+    if (!custom) return;
+    stopAll();
+    const audio = new Audio(custom.data);
+    audioRef.current = audio;
+    audio.onended = () => stopAll();
+    audio.play();
+    setPlaying('current');
   }
 
   async function save() {
@@ -135,6 +170,7 @@ function SoundEditModal({ pack, entry, buffer, onClose }: { pack: Pack; entry: S
       const data = await blobToDataURL(blob);
       setSound(pack.id, { path: entry.path, data, updatedAt: Date.now() });
       toast(t('editor.soundEdit.saved'));
+      stopAll();
       onClose();
     } finally { setSaving(false); }
   }
@@ -145,7 +181,10 @@ function SoundEditModal({ pack, entry, buffer, onClose }: { pack: Pack; entry: S
         <div className="sound-edit">
           <p className="faint" style={{ marginTop: 0 }}>{t(`editor.soundsList.${entry.id}`)} · {entry.path}</p>
 
-          <Waveform buffer={buffer} start={start} end={end} onChange={(s, e) => { setStart(s); setEnd(e); }} />
+          <Waveform
+            buffer={buffer} start={start} end={end} playhead={playing === 'new' ? playhead : null}
+            onChange={(s, e) => { setStart(s); setEnd(e); }}
+          />
 
           <label className="field">
             <span>{t('editor.soundEdit.gain')} ({Math.round(gain * 100)}%)</span>
@@ -161,8 +200,15 @@ function SoundEditModal({ pack, entry, buffer, onClose }: { pack: Pack; entry: S
           </label>
 
           <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20 }}>
-            <button className="btn btn-ghost" onClick={preview}><Play /> {t('editor.soundEdit.preview')}</button>
-            <button className="btn btn-ghost" onClick={onClose}>{t('editor.soundEdit.cancel')}</button>
+            {custom && (
+              <button className="btn btn-ghost" onClick={playing === 'current' ? stopAll : previewCurrent}>
+                {playing === 'current' ? <Square /> : <Play />} {t('editor.soundEdit.previewCurrent')}
+              </button>
+            )}
+            <button className="btn btn-ghost" onClick={playing === 'new' ? stopAll : previewNew}>
+              {playing === 'new' ? <Square /> : <Play />} {t('editor.soundEdit.preview')}
+            </button>
+            <button className="btn btn-ghost" onClick={() => { stopAll(); onClose(); }}>{t('editor.soundEdit.cancel')}</button>
             <button className="btn btn-primary" onClick={save} disabled={saving}>
               {saving ? <Loader2 className="spin" /> : null} {saving ? t('editor.soundEdit.saving') : t('editor.soundEdit.save')}
             </button>

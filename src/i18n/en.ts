@@ -204,7 +204,7 @@ export const en: typeof ru = {
     },
     soundEdit: {
       title: 'Edit sound', trim: 'Trim', start: 'Start', end: 'End', gain: 'Volume',
-      fadeIn: 'Fade in', fadeOut: 'Fade out', preview: 'Preview', save: 'Save',
+      fadeIn: 'Fade in', fadeOut: 'Fade out', preview: 'Preview new', previewCurrent: 'Preview current', save: 'Save',
       saving: 'Saving…', cancel: 'Cancel', saved: 'Sound saved', badFile: 'Could not read the audio file',
     },
   },

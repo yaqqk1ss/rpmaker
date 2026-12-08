@@ -204,7 +204,7 @@ export const uk: typeof ru = {
     },
     soundEdit: {
       title: 'Редагування звуку', trim: 'Обрізка', start: 'Початок', end: 'Кінець', gain: 'Громкість',
-      fadeIn: 'Плавна поява', fadeOut: 'Плавне згасання', preview: 'Прослухати', save: 'Зберегти',
+      fadeIn: 'Плавна поява', fadeOut: 'Плавне згасання', preview: 'Прослухати новий', previewCurrent: 'Прослухати поточний', save: 'Зберегти',
       saving: 'Збереження…', cancel: 'Відмінити', saved: 'Звук збережено', badFile: 'Не вдалося прочитати аудіофайл',
     },
   },
