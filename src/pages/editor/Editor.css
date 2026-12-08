@@ -85,6 +85,7 @@
 .ed-size i { background: var(--text-dim); }
 .ed-size.on { background: var(--surface-3); box-shadow: inset 0 0 0 2px var(--grass); }
 .ed-size.on i { background: var(--grass); }
+.ed-size-custom { width: 56px; min-height: 32px; text-align: center; }
 .ed-check { cursor: pointer; color: var(--text-dim); }
 .ed-check input { accent-color: var(--grass); width: 16px; height: 16px; }
 .ed-chipbtn {
@@ -226,6 +227,25 @@
 }
 .shot-add:hover { color: var(--text); border-color: var(--text-faint); }
 .shot-add svg { width: 18px; height: 18px; }
+
+/* Слои */
+.layers-panel { margin-bottom: 18px; }
+.layers-panel > .btn { margin-top: 4px; }
+.layer-list { display: flex; flex-direction: column; margin: 10px 0; box-shadow: inset 0 0 0 2px var(--line); }
+.layer-row {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; cursor: pointer;
+  border-top: 2px solid var(--line-soft); background: var(--surface);
+}
+.layer-row:first-child { border-top: 0; }
+.layer-row.on { background: var(--surface-3); box-shadow: inset 2px 0 0 var(--grass); }
+.layer-name { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.layer-icobtn {
+  flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; background: none;
+  color: var(--text-faint); cursor: pointer;
+}
+.layer-icobtn:hover:not(:disabled) { color: var(--text); }
+.layer-icobtn:disabled { opacity: 0.3; cursor: default; }
+.layer-icobtn svg { width: 15px; height: 15px; }
 
 /* Звуки */
 .sounds-panel.locked .sound-row { opacity: 0.6; }

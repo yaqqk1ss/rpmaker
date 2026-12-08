@@ -14,10 +14,11 @@ import {
 } from '../../lib/textures';
 import { useVersions } from '../../lib/versions';
 import { useT } from '../../i18n';
-import { Tool, upscale, useEditor } from './store';
+import { compositeLayers, MAX_BRUSH_SIZE, Tool, useEditor } from './store';
 import { PixelCanvas } from './PixelCanvas';
 import { Palette } from './Palette';
 import { Preview } from './Preview';
+import { LayersPanel } from './LayersPanel';
 import { PackPanel } from './PackPanel';
 import { SoundsPanel } from './SoundsPanel';
 import { AddTextureModal, LazyThumb } from './AddTextureModal';
@@ -116,15 +117,23 @@ export function Editor() {
     setSaved('saving');
     clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      const { pixels, path } = useEditor.getState();
+      const { pixels, layers, path } = useEditor.getState();
       if (!pixels || !path || !id) return;
-      setTexture(id, { path, data: pixelsToDataURL(pixels), px: pixelHash(pixels), updatedAt: Date.now() });
+      const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
+      setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
       setSaved('saved');
     }, 300);
   }, [id, setTexture]);
   useEffect(() => () => {
     // сохранить несохранённое при уходе со страницы
-    if (saveTimer.current) { clearTimeout(saveTimer.current); const { pixels, path } = useEditor.getState(); if (pixels && path && id) setTexture(id, { path, data: pixelsToDataURL(pixels), px: pixelHash(pixels), updatedAt: Date.now() }); }
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      const { pixels, layers, path } = useEditor.getState();
+      if (pixels && path && id) {
+        const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
+        setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
+      }
+    }
   }, [id, setTexture]);
 
   /* ---------- Добавление текстур ---------- */
@@ -183,7 +192,7 @@ export function Editor() {
     const p = useEditor.getState().pixels;
     if (!p) return;
     if (p.w >= 64) { toast(t('editor.hdMax'), 'info'); return; }
-    useEditor.getState().replace(upscale(p, 2));
+    useEditor.getState().upscaleAll(2);
     save();
     toast(t('editor.hdDone', { w: p.w * 2, h: p.h * 2 }));
   }
@@ -210,7 +219,7 @@ export function Editor() {
       else if (k === '=' || k === '+') s.set({ zoom: Math.min(64, s.zoom + 2) });
       else if (k === '-') s.set({ zoom: Math.max(2, s.zoom - 2) });
       else if (k === '[') s.set({ size: Math.max(1, s.size - 1) });
-      else if (k === ']') s.set({ size: Math.min(4, s.size + 1) });
+      else if (k === ']') s.set({ size: Math.min(MAX_BRUSH_SIZE, s.size + 1) });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -318,6 +327,14 @@ export function Editor() {
                         <i style={{ width: 3 + n * 3, height: 3 + n * 3 }} />
                       </button>
                     ))}
+                    <input
+                      className="input input-sm ed-size-custom" type="number" min={1} max={MAX_BRUSH_SIZE} value={ed.size}
+                      aria-label={t('editor.sizeCustom')}
+                      onChange={(e) => {
+                        const n = Math.round(+e.target.value);
+                        if (Number.isFinite(n)) ed.set({ size: Math.max(1, Math.min(MAX_BRUSH_SIZE, n)) });
+                      }}
+                    />
                   </div>
                 )}
                 {ed.tool === 'rect' && (
@@ -400,7 +417,7 @@ export function Editor() {
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
-              {tab === 'paint' ? (<><Preview /><Palette /></>)
+              {tab === 'paint' ? (<><Preview /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
                 : tab === 'pack' ? <PackPanel pack={pack} onExport={doExport} exporting={exporting} />
                   : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
             </motion.div>

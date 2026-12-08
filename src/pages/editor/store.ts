@@ -4,6 +4,9 @@ import { clonePixels, Pixels } from '../../lib/textures';
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade';
 export type RGBA = [number, number, number, number];
 
+/** Слой (Pro): несколько PNG друг над другом, рисуем на активном, итог — плоский композит */
+export interface Layer { id: string; name: string; pixels: Pixels; visible: boolean }
+
 interface EditorState {
   tool: Tool;
   primary: RGBA;
@@ -23,6 +26,10 @@ interface EditorState {
   undoStack: Uint8ClampedArray[];
   redoStack: Uint8ClampedArray[];
 
+  /** Пусто или 1 элемент — обычный однослойный режим (как раньше). pixels === activeLayer.pixels */
+  layers: Layer[];
+  activeLayerId: string | null;
+
   set(p: Partial<EditorState>): void;
   open(path: string, pixels: Pixels, original: Pixels | null): void;
   close(): void;
@@ -32,9 +39,17 @@ interface EditorState {
   redo(): boolean;
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
+  addLayer(name: string, pixels: Pixels): void;
+  removeLayer(id: string): void;
+  moveLayer(id: string, dir: 'up' | 'down'): void;
+  setActiveLayer(id: string): void;
+  toggleLayerVisible(id: string): void;
+  /** Увеличение разрешения всей текстуры (кнопка HD) — апскейлит все слои разом, не только активный */
+  upscaleAll(factor: number): void;
 }
 
 const MAX_HISTORY = 100;
+export const MAX_BRUSH_SIZE = 32;
 
 export const useEditor = create<EditorState>((set, get) => ({
   tool: 'pencil',
@@ -53,10 +68,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   rev: 0,
   undoStack: [],
   redoStack: [],
+  layers: [],
+  activeLayerId: null,
 
   set: (p) => set(p),
-  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], rev: get().rev + 1 }),
-  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [] }),
+  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, rev: get().rev + 1 }),
+  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null }),
 
   /** Запомнить состояние перед изменением (для отмены) */
   snapshot() {
@@ -86,15 +103,68 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().touch();
     return true;
   },
-  /** Полная замена картинки (загрузка PNG, апскейл) — история сбрасывается при смене размера */
+  /** Полная замена картинки активного слоя (загрузка PNG, апскейл) — история сбрасывается при смене размера */
   replace(p) {
     const cur = get().pixels;
     if (cur && cur.w === p.w && cur.h === p.h) { get().snapshot(); cur.data.set(p.data); get().touch(); return; }
-    set({ pixels: clonePixels(p), undoStack: [], redoStack: [], rev: get().rev + 1 });
+    const next = clonePixels(p);
+    const { layers, activeLayerId } = get();
+    const nextLayers = layers.length ? layers.map((l) => (l.id === activeLayerId ? { ...l, pixels: next } : l)) : layers;
+    set({ pixels: next, layers: nextLayers, undoStack: [], redoStack: [], rev: get().rev + 1 });
   },
   pushRecent(hex) {
     const r = get().recent.filter((c) => c !== hex);
     set({ recent: [hex, ...r].slice(0, 12) });
+  },
+
+  /** Новый слой (Pro) поверх текущих — если какой-то из них меньше самого большого, все
+   *  некратно-доращенные слои растягиваются до общего размера ближайшим соседом (без блюра). */
+  addLayer(name, imgPixels) {
+    const st = get();
+    if (!st.pixels || !st.path) return;
+    const base: Layer[] = st.layers.length ? st.layers : [{ id: 'base', name: 'base', pixels: st.pixels, visible: true }];
+    const targetW = Math.max(base[0].pixels.w, imgPixels.w);
+    const targetH = Math.max(base[0].pixels.h, imgPixels.h);
+    const resized = base.map((l) => (l.pixels.w === targetW && l.pixels.h === targetH ? l : { ...l, pixels: resizeNearest(l.pixels, targetW, targetH) }));
+    const newPixels = imgPixels.w === targetW && imgPixels.h === targetH ? clonePixels(imgPixels) : resizeNearest(imgPixels, targetW, targetH);
+    const id = `layer_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const nextLayers = [...resized, { id, name, pixels: newPixels, visible: true }];
+    set({ layers: nextLayers, activeLayerId: id, pixels: newPixels, undoStack: [], redoStack: [], rev: get().rev + 1 });
+  },
+  removeLayer(id) {
+    const { layers, activeLayerId } = get();
+    if (layers.length < 2) return;
+    const i = layers.findIndex((l) => l.id === id);
+    if (i === -1) return;
+    const nextLayers = layers.filter((l) => l.id !== id);
+    const activeLayer = activeLayerId === id ? nextLayers[Math.max(0, i - 1)] : nextLayers.find((l) => l.id === activeLayerId)!;
+    set({ layers: nextLayers, activeLayerId: activeLayer.id, pixels: activeLayer.pixels, undoStack: [], redoStack: [], rev: get().rev + 1 });
+  },
+  moveLayer(id, dir) {
+    const layers = [...get().layers];
+    const i = layers.findIndex((l) => l.id === id);
+    const j = dir === 'up' ? i + 1 : i - 1;
+    if (i === -1 || j < 0 || j >= layers.length) return;
+    [layers[i], layers[j]] = [layers[j], layers[i]];
+    set({ layers });
+    get().touch();
+  },
+  setActiveLayer(id) {
+    const layer = get().layers.find((l) => l.id === id);
+    if (!layer) return;
+    set({ activeLayerId: id, pixels: layer.pixels, undoStack: [], redoStack: [] });
+  },
+  toggleLayerVisible(id) {
+    set({ layers: get().layers.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)) });
+    get().touch();
+  },
+  upscaleAll(factor) {
+    const { pixels, layers, activeLayerId } = get();
+    if (!pixels) return;
+    if (!layers.length) { set({ pixels: upscale(pixels, factor), undoStack: [], redoStack: [], rev: get().rev + 1 }); return; }
+    const nextLayers = layers.map((l) => ({ ...l, pixels: upscale(l.pixels, factor) }));
+    const active = nextLayers.find((l) => l.id === activeLayerId) ?? nextLayers[nextLayers.length - 1];
+    set({ layers: nextLayers, activeLayerId: active.id, pixels: active.pixels, undoStack: [], redoStack: [], rev: get().rev + 1 });
   },
 }));
 
@@ -194,6 +264,34 @@ export function upscale(p: Pixels, factor: number): Pixels {
     const s = ((Math.floor(y / factor) * p.w) + Math.floor(x / factor)) * 4;
     const d = (y * out.w + x) * 4;
     out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
+  }
+  return out;
+}
+
+/** Масштабирование к произвольному размеру ближайшим соседом — чёткие края, без блюра (для слоёв разных размеров) */
+export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
+  if (p.w === w && p.h === h) return clonePixels(p);
+  const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sx = Math.min(p.w - 1, Math.floor((x * p.w) / w));
+    const sy = Math.min(p.h - 1, Math.floor((y * p.h) / h));
+    const s = (sy * p.w + sx) * 4, d = (y * w + x) * 4;
+    out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
+  }
+  return out;
+}
+
+/** Плоский композит видимых слоёв снизу вверх (обычное альфа-смешение) — то, что реально сохраняется в пак */
+export function compositeLayers(layers: Layer[]): Pixels {
+  const { w, h } = layers[0].pixels;
+  const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
+  for (const layer of layers) {
+    if (!layer.visible) continue;
+    const { data } = layer.pixels;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      blendPx(out, x, y, [data[i], data[i + 1], data[i + 2], data[i + 3]]);
+    }
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useEditor } from './store';
+import { compositeLayers, useEditor } from './store';
 import { isCubeShaped } from '../../lib/textures';
 import '../../components/PaintingCube.css';
 import { useT } from '../../i18n';
@@ -9,9 +9,11 @@ type Mode = 'cube' | 'tile' | 'flat';
 /** Живое превью: блок в 3D, плитка 3×3 или плоско */
 export function Preview() {
   const t = useT();
-  const pixels = useEditor((s) => s.pixels);
+  const rawPixels = useEditor((s) => s.pixels);
+  const layers = useEditor((s) => s.layers);
   const path = useEditor((s) => s.path);
   const rev = useEditor((s) => s.rev);
+  const pixels = layers.length > 1 ? compositeLayers(layers) : rawPixels;
   // дверь, люк, наковальня и т. п. — не полный куб, показывать их кубом неправильно
   const isBlock = !!path && path.startsWith('block/') && isCubeShaped(path);
   const [mode, setMode] = useState<Mode>('cube');

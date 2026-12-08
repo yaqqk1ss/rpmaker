@@ -352,7 +352,7 @@ declare
 begin
   if new.locked then return new; end if;
   select plan into v_plan from public.profiles where id = new.owner_id;
-  v_limit := case when v_plan = 'pro' then 10 else 2 end;
+  v_limit := case when v_plan = 'pro' or public.is_admin() then 10 else 2 end;
   insert into public.daily_quota (user_id, day, created) values (new.owner_id, current_date, 0)
     on conflict (user_id, day) do nothing;
   select created into v_created from public.daily_quota where user_id = new.owner_id and day = current_date for update;
@@ -376,7 +376,7 @@ declare
 begin
   if old.locked and not new.locked then
     select plan into v_plan from public.profiles where id = new.owner_id;
-    v_limit := case when v_plan = 'pro' then 10 else 2 end;
+    v_limit := case when v_plan = 'pro' or public.is_admin() then 10 else 2 end;
     insert into public.daily_quota (user_id, day, created) values (new.owner_id, current_date, 0)
       on conflict (user_id, day) do nothing;
     select created into v_created from public.daily_quota where user_id = new.owner_id and day = current_date for update;

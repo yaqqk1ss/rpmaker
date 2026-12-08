@@ -3,7 +3,7 @@ import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X }
 import { MAX_SCREENSHOTS, Pack, usePacks } from '../../lib/packs';
 import { formatFor, formatLabel, useVersions, versionGroup } from '../../lib/versions';
 import { pixelsToDataURL, scaleDataURL } from '../../lib/textures';
-import { useEditor } from './store';
+import { compositeLayers, useEditor } from './store';
 import { LogoMark } from '../../components/Logo';
 import { LegalLink } from '../../components/Legal';
 import { Lightbox } from '../../components/Lightbox';
@@ -62,6 +62,7 @@ export function PackPanel({ pack, onExport, exporting }: { pack: Pack; onExport(
   const versions = useVersions((s) => s.list);
   const fileRef = useRef<HTMLInputElement>(null);
   const pixels = useEditor((s) => s.pixels);
+  const layers = useEditor((s) => s.layers);
   const n = Object.keys(pack.textures).length;
 
   async function setIconFromFile(f?: File) {
@@ -73,7 +74,8 @@ export function PackPanel({ pack, onExport, exporting }: { pack: Pack; onExport(
 
   async function iconFromTexture() {
     if (!pixels) return;
-    patch(pack.id, { icon: await scaleDataURL(pixelsToDataURL(pixels), 128) });
+    const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
+    patch(pack.id, { icon: await scaleDataURL(pixelsToDataURL(flat), 128) });
     toast(t('editor.packPanel.iconFromTex'));
   }
 

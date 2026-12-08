@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  blendPx, brush, floodFill, getPx, linePoints, rectPoints, RGBA, shadePx, useEditor,
+  blendPx, brush, compositeLayers, floodFill, getPx, linePoints, rectPoints, RGBA, shadePx, useEditor,
 } from './store';
 import { rgbaToHex } from '../../lib/textures';
 import { useT } from '../../i18n';
@@ -17,11 +17,14 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bufRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
   const [hover, setHover] = useState<[number, number] | null>(null);
+  const [panning, setPanning] = useState(false);
+  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const stroke = useRef<{ button: number; start: [number, number]; last: [number, number]; shaded: Set<number>; painted: Set<number>; preview: [number, number][] } | null>(null);
 
   const pixels = useEditor((s) => s.pixels);
   const path = useEditor((s) => s.path);
   const original = useEditor((s) => s.original);
+  const layers = useEditor((s) => s.layers);
   const rev = useEditor((s) => s.rev);
   const zoom = useEditor((s) => s.zoom);
   const grid = useEditor((s) => s.grid);
@@ -42,7 +45,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   /* ---------- Отрисовка ---------- */
   const render = useCallback(() => {
     const c = canvasRef.current;
-    const src = showOriginal && original ? original : pixels;
+    const src = showOriginal && original ? original : layers.length > 1 ? compositeLayers(layers) : pixels;
     if (!c || !src) return;
     const buf = bufRef.current;
     buf.width = src.w; buf.height = src.h;
@@ -92,7 +95,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       ctx.lineWidth = 2;
       for (const [x, y] of pts) ctx.strokeRect(x * zoom + 1, y * zoom + 1, zoom - 2, zoom - 2);
     }
-  }, [pixels, original, showOriginal, zoom, grid, hover, tool, size, primary, mirror]);
+  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror]);
 
   useEffect(render, [render, rev]);
 
@@ -137,8 +140,30 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (c[3]) st.pushRecent(rgbaToHex(c[0], c[1], c[2]));
   }
 
+  /** Средняя кнопка (колёсико) — зажать и тащить, чтобы перемещать холст */
+  function beginPan(e: React.PointerEvent) {
+    e.preventDefault();
+    (e.target as Element).setPointerCapture(e.pointerId);
+    const wrap = wrapRef.current!;
+    pan.current = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
+    setPanning(true);
+  }
+  function doPan(e: React.PointerEvent) {
+    const wrap = wrapRef.current;
+    if (!wrap || !pan.current) return;
+    wrap.scrollLeft = pan.current.left - (e.clientX - pan.current.x);
+    wrap.scrollTop = pan.current.top - (e.clientY - pan.current.y);
+  }
+  function endPan() {
+    if (!pan.current) return;
+    pan.current = null;
+    setPanning(false);
+  }
+
   function onDown(e: React.PointerEvent) {
-    if (!pixels || showOriginal) return;
+    if (!pixels) return;
+    if (e.button === 1) { beginPan(e); return; }
+    if (showOriginal) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
     const [x, y] = toCell(e);
@@ -169,6 +194,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
 
   function onMove(e: React.PointerEvent) {
     if (!pixels) return;
+    if (pan.current) { doPan(e); return; }
     const [x, y] = toCell(e);
     setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
     const st = stroke.current;
@@ -198,6 +224,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   }
 
   function onUp() {
+    if (pan.current) { endPan(); return; }
     const st = stroke.current;
     if (!st) return;
     const s = useEditor.getState();
@@ -234,7 +261,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  const cursor = tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+  const cursor = panning ? 'grabbing' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
 
   return (
     <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>

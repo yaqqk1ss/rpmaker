@@ -148,7 +148,7 @@ export const en: typeof ru = {
   editor: {
     back: 'Profile', saving: 'Saving…', saved: 'Saved', undo: 'Undo (Ctrl+Z)', redo: 'Redo (Ctrl+Y)', export: 'Export',
     textures: 'Textures', findInPack: 'Find in pack', all: 'All', emptyLeft: 'The pack is empty. Click “Add” and choose what to repaint.',
-    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', filled: 'Filled', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
+    tools: 'Tools', size: 'Size', sizeN: 'Size {n}', sizeCustom: 'Custom brush size', filled: 'Filled', mirror: 'Mirror', mirrorTip: 'Mirror (M)', grid: 'Grid', gridTip: 'Grid (T)',
     zoomOut: 'Zoom out', zoomIn: 'Zoom in',
     original: 'Original', holdToCompare: 'Hold to compare', reset: 'Reset', png: 'PNG', hd: 'HD ×2', hdTip: 'Double the resolution',
     emptyTitleNone: 'What shall we repaint first?', emptyTitleSome: 'Pick a texture on the left',
@@ -187,6 +187,12 @@ export const en: typeof ru = {
       title: 'Pack screenshots', hint: 'Show how the pack looks in-game — this replaces the gallery preview. A moderator reviews photos before they go public, see the',
       rulesLink: 'public resource pack rules', added: 'Screenshot added', add: 'Add photo',
       status: { pending: 'Pending review', approved: 'Approved', rejected: 'Rejected' },
+    },
+    layers: {
+      title: 'Layers', pro: 'Available on Pro', base: 'Base', add: 'Add layer (PNG)',
+      hint: 'Upload a PNG on top of the current texture — it becomes a new layer. Drawing affects whichever layer is selected; if the image is bigger than the current size, everything else scales up to match it without quality loss.',
+      visible: 'Show/hide layer', up: 'Move up', down: 'Move down', remove: 'Delete layer',
+      added: 'Layer added', badFile: 'Could not read the image',
     },
     sounds: {
       title: 'Game sounds', pro: 'Available on Pro',
