@@ -88,6 +88,9 @@ export const en: typeof ru = {
     show: 'Show password', hide: 'Hide password',
     submitLogin: 'Log in', submitRegister: 'Create account',
     welcome: 'Welcome, {name}!',
+    confirmTitle: 'Check your email',
+    confirmText: 'We sent a link to {email} — open it to confirm your email, then come back and log in.',
+    confirmOk: 'Got it',
     errors: {
       nickLength: 'Nickname must be {min}–{max} characters', nickChars: 'Only letters, digits and _ . - (not repeated), no spaces',
       nickReserved: 'This nickname is reserved — choose another one', nickTaken: 'This nickname is already taken',

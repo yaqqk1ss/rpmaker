@@ -82,16 +82,25 @@ create table public.profiles (
 );
 create index profiles_paddle_subscription_idx on public.profiles (paddle_subscription_id);
 
--- автосоздание профиля сразу после регистрации в auth.users (имя — из
--- supabase.auth.signUp({ options: { data: { name } } }) на клиенте, уже
--- проверенное checkNick до вызова)
+-- автосоздание профиля сразу после регистрации в auth.users — имя и согласия берём
+-- из supabase.auth.signUp({ options: { data: {...} } }) на клиенте (src/lib/auth.ts
+-- authApi.register): так профиль пишется одним шагом даже если сессии ещё нет
+-- (включено подтверждение почты) и отдельный authenticated UPDATE не нужен/невозможен.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, name, created_at)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)), (extract(epoch from now()) * 1000)::bigint);
+  insert into public.profiles (id, email, name, consent_terms_at, consent_terms_version, consent_marketing, consent_marketing_at, created_at)
+  values (
+    new.id, new.email,
+    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    coalesce((new.raw_user_meta_data->>'consent_terms_at')::bigint, 0),
+    coalesce(new.raw_user_meta_data->>'consent_terms_version', ''),
+    coalesce((new.raw_user_meta_data->>'consent_marketing')::boolean, false),
+    (new.raw_user_meta_data->>'consent_marketing_at')::bigint,
+    (extract(epoch from now()) * 1000)::bigint
+  );
   return new;
 end;
 $$;

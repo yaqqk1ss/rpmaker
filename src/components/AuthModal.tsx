@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
 import { Modal } from './Modal';
 import { authApi, AuthError, NICK_MAX, NICK_MIN, PASSWORD_MIN, useAuth } from '../lib/auth';
 import { LegalLink } from './Legal';
@@ -22,15 +22,22 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   const [terms, setTerms] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [err, setErr] = useState<{ field: string; code: string; wait: number } | null>(null);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const setUser = useAuth((s) => s.setUser);
 
-  useEffect(() => { if (open) { setMode(initial); setErr(null); setPassword(''); } }, [open, initial]);
+  useEffect(() => { if (open) { setMode(initial); setErr(null); setPassword(''); setPendingEmail(null); } }, [open, initial]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      const u = mode === 'login' ? await authApi.login(email, password) : await authApi.register(name, email, password, { terms, marketing });
+      if (mode === 'login') {
+        setUser(await authApi.login(email, password));
+        onDone();
+        return;
+      }
+      const u = await authApi.register(name, email, password, { terms, marketing });
+      if (u === 'pendingConfirmation') { setPendingEmail(email); return; }
       setUser(u);
       onDone();
     } catch (ex) {
@@ -41,6 +48,19 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   }
 
   const fieldErr = (f: string) => (err?.field === f ? t(`auth.errors.${err.code}`, { s: err.wait, min: NICK_MIN, max: NICK_MAX, pw: PASSWORD_MIN }) : null);
+
+  if (pendingEmail) {
+    return (
+      <Modal open={open} onClose={onClose} width={440}>
+        <div className="auth-confirm">
+          <MailCheck className="auth-confirm-ico" />
+          <h3 className="h-pixel">{t('auth.confirmTitle')}</h3>
+          <p className="muted">{t('auth.confirmText', { email: pendingEmail })}</p>
+          <button className="btn btn-primary btn-lg btn-block" onClick={onClose}>{t('auth.confirmOk')}</button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal open={open} onClose={onClose} width={440}>

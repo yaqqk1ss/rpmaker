@@ -132,7 +132,9 @@ function mapAuthError(error: { status?: number; message: string }, fallback: Aut
 }
 
 export const authApi = {
-  async register(name: string, emailRaw: string, password: string, opts: { terms: boolean; marketing: boolean }): Promise<User> {
+  /** 'pendingConfirmation' — если в Supabase включено подтверждение почты: аккаунт создан,
+   *  но сессии ещё нет, пока пользователь не перейдёт по ссылке из письма. */
+  async register(name: string, emailRaw: string, password: string, opts: { terms: boolean; marketing: boolean }): Promise<User | 'pendingConfirmation'> {
     const nick = await checkNick(name);
     if (nick.error) throw new AuthError('name', nick.error);
     const { value: email, ok } = checkEmail(emailRaw);
@@ -140,19 +142,25 @@ export const authApi = {
     if (!checkPassword(password)) throw new AuthError('password', 'password');
     if (!opts.terms) throw new AuthError('form', 'terms');
 
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name: nick.value } } });
+    // Согласия кладём прямо в metadata регистрации — handle_new_user() на сервере пишет их
+    // в profiles вместе со строкой сразу при создании, без отдельного authenticated UPDATE
+    // (которого может не быть, если сессии ещё нет — см. 'pendingConfirmation' ниже).
+    const now = Date.now();
+    const { data, error } = await supabase.auth.signUp({
+      email, password,
+      options: {
+        data: {
+          name: nick.value,
+          consent_terms_at: now,
+          consent_terms_version: LEGAL_VERSION,
+          consent_marketing: opts.marketing,
+          consent_marketing_at: opts.marketing ? now : null,
+        },
+      },
+    });
     if (error) throw mapAuthError(error, 'generic');
     if (!data.user) throw new AuthError('form', 'generic');
-    if (!data.session) {
-      // Confirm email включён в Supabase — см. README: его нужно выключить, чтобы вход был мгновенным
-      throw new AuthError('form', 'generic');
-    }
-
-    const now = Date.now();
-    await supabase.from('profiles').update({
-      consent_terms_at: now, consent_terms_version: LEGAL_VERSION,
-      consent_marketing: opts.marketing, consent_marketing_at: opts.marketing ? now : null,
-    }).eq('id', data.user.id);
+    if (!data.session) return 'pendingConfirmation';
 
     const u = await fetchProfileRetry(data.user.id);
     if (!u) throw new AuthError('form', 'generic');
