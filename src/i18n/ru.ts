@@ -287,6 +287,7 @@ export const ru = {
     blockPack: 'Снять с публикации', unblockPack: 'Вернуть в галерею',
     blocked: 'Пак снят с публикации', unblocked: 'Пак возвращён в галерею',
     noPacks: 'В галерее пока пусто', forbidden: 'Доступ только для администратора',
+    searchPacks: 'Поиск по названию пака или автору', noMatches: 'Ничего не нашлось по этому запросу',
     noShots: 'Нет скриншотов на проверке', approveShot: 'Одобрить', rejectShot: 'Отклонить',
     shotApproved: 'Скриншот одобрен', shotRejected: 'Скриншот отклонён',
     viewPack: 'Открыть пак', viewFull: 'Открыть в полный размер',

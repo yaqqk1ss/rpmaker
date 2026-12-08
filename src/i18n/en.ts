@@ -289,6 +289,7 @@ export const en: typeof ru = {
     blockPack: 'Unpublish', unblockPack: 'Restore to gallery',
     blocked: 'Pack unpublished', unblocked: 'Pack restored to the gallery',
     noPacks: 'The gallery is empty', forbidden: 'Admins only',
+    searchPacks: 'Search by pack name or author', noMatches: 'No matches for this search',
     noShots: 'No screenshots pending review', approveShot: 'Approve', rejectShot: 'Reject',
     shotApproved: 'Screenshot approved', shotRejected: 'Screenshot rejected',
     viewPack: 'Open pack', viewFull: 'Open full size',

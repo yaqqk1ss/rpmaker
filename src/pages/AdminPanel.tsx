@@ -44,6 +44,14 @@ export function AdminPanel() {
     return !needle ? users : users.filter((u) => u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
   }, [users, q]);
 
+  const packNeedle = tab === 'gallery' ? q.trim().toLowerCase() : '';
+  const matchesPack = useCallback(
+    (p: GalleryPack) => !packNeedle || (p.name ?? '').toLowerCase().includes(packNeedle) || p.author.toLowerCase().includes(packNeedle),
+    [packNeedle],
+  );
+  const filteredPacks = useMemo(() => packs.filter(matchesPack), [packs, matchesPack]);
+  const filteredBlocked = useMemo(() => blocked.filter(matchesPack), [blocked, matchesPack]);
+
   if (!isAdmin(me)) return null;
 
   async function ban(u: User) {
@@ -148,9 +156,13 @@ export function AdminPanel() {
           </>
         ) : (
           <>
-            {packs.length === 0 ? <p className="muted">{t('admin.noPacks')}</p> : (
+            <div className="input-icon admin-search">
+              <Search />
+              <input className="input" placeholder={t('admin.searchPacks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('admin.searchPacks')} />
+            </div>
+            {filteredPacks.length === 0 ? <p className="muted">{t(packs.length ? 'admin.noMatches' : 'admin.noPacks')}</p> : (
               <div className="admin-table panel notch">
-                {packs.map((p) => (
+                {filteredPacks.map((p) => (
                   <div className="admin-row admin-row-pack" key={p.id}>
                     <span><b>{p.name || t('common.untitled')}</b> <span className="faint">· {t('gallery.by', { name: p.author })}</span></span>
                     <span className="admin-actions">
@@ -161,9 +173,9 @@ export function AdminPanel() {
                 ))}
               </div>
             )}
-            {blocked.length > 0 && (
+            {filteredBlocked.length > 0 && (
               <div className="admin-table panel notch" style={{ marginTop: 16 }}>
-                {blocked.map((p) => (
+                {filteredBlocked.map((p) => (
                   <div className="admin-row admin-row-pack" key={p.id}>
                     <span className="faint"><b>{p.name || t('common.untitled')}</b> · {t('gallery.by', { name: p.author })}</span>
                     <span className="admin-actions">

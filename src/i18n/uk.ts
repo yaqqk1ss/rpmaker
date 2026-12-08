@@ -289,6 +289,7 @@ export const uk: typeof ru = {
     blockPack: 'Зняти з публікації', unblockPack: 'Повернути в галерею',
     blocked: 'Пак знято з публікації', unblocked: 'Пак повернено в галерею',
     noPacks: 'У галереї поки порожньо', forbidden: 'Доступ лише для адміністратора',
+    searchPacks: 'Пошук за назвою пака або автором', noMatches: 'Нічого не знайдено за цим запитом',
     noShots: 'Немає скриншотів на перевірці', approveShot: 'Схвалити', rejectShot: 'Відхилити',
     shotApproved: 'Скриншот схвалено', shotRejected: 'Скриншот відхилено',
     viewPack: 'Відкрити пак', viewFull: 'Відкрити в повний розмір',
