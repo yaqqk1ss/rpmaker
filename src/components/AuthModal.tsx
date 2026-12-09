@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, MailCheck } from 'lucide-rea
 import { Modal } from './Modal';
 import { authApi, AuthError, NICK_MAX, NICK_MIN, PASSWORD_MIN, useAuth } from '../lib/auth';
 import { toast } from './Toast';
+import { cleanRef, getRef } from '../lib/referral';
 import { LegalLink } from './Legal';
 import { useT } from '../i18n';
 import './AuthModal.css';
@@ -22,6 +23,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   const [busy, setBusy] = useState(false);
   const [terms, setTerms] = useState(false);
   const [marketing, setMarketing] = useState(false);
+  const [ref, setRef] = useState(getRef);
   const [err, setErr] = useState<{ field: string; code: string; wait: number } | null>(null);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const setUser = useAuth((s) => s.setUser);
@@ -63,7 +65,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
         onDone();
         return;
       }
-      const u = await authApi.register(name, email, password, { terms, marketing });
+      const u = await authApi.register(name, email, password, { terms, marketing, ref });
       if (u === 'pendingConfirmation') { setPendingEmail(email); return; }
       setUser(u);
       onDone();
@@ -172,6 +174,13 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
             </button>
           )}
         </label>
+        {mode === 'register' && (
+          <label className="field">
+            <span>{t('auth.refCode')} <i className="faint">{t('estart.optional')}</i></span>
+            <input className="input" value={ref} onChange={(e) => setRef(cleanRef(e.target.value))}
+              maxLength={32} placeholder={t('auth.refCodePh')} autoCapitalize="none" spellCheck={false} />
+          </label>
+        )}
         {mode === 'register' && (
           <div className="consents">
             <label className="check">

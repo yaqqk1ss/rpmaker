@@ -9,7 +9,8 @@ import { toast } from '../components/Toast';
 import { canCreate, createdToday, DAILY_LIMIT, useAuth } from '../lib/auth';
 import { importZip, usePacks } from '../lib/packs';
 import { DEFAULT_VERSION, formatFor, formatLabel, useVersions, versionGroup } from '../lib/versions';
-import { bridge } from '../lib/platform';
+import { bridge, isDesktop } from '../lib/platform';
+import { useWebGate, webPackLimitReached } from '../lib/webGate';
 import { getCatalog } from '../lib/textures';
 import { ago, useT } from '../i18n';
 import './EditorStart.css';
@@ -59,6 +60,7 @@ export function EditorStart() {
     // новый пак создаём вместо незавершённого импорта — он больше не нужен
     if (importAbort.current) { importAbort.current.abort(); importAbort.current = null; setBusy(false); }
     if (!canCreate(user)) return setUpgrade(true);
+    if (webPackLimitReached(user.plan, packs.length)) return useWebGate.getState().show();
     if (!name.trim()) { setNameErr(t('estart.nameErr')); return; }
     setCreating(true);
     try {
@@ -68,13 +70,14 @@ export function EditorStart() {
       navigate(`/editor/${p.id}`);
     } catch (ex) {
       if ((ex as Error).message === 'quota_exceeded') setUpgrade(true);
-      else toast(t('estart.readFail'), 'err');
+      else if ((ex as Error).message !== 'web_limit') toast(t('estart.readFail'), 'err');
     } finally { setCreating(false); }
   }
 
   async function onImport(file?: File) {
     if (!file) return;
     if (!canCreate(user)) return setUpgrade(true);
+    if (webPackLimitReached(user.plan, packs.length)) return useWebGate.getState().show();
     if (!/\.zip$/i.test(file.name)) { toast(t('estart.needZip'), 'err'); return; }
     importAbort.current?.abort();
     const controller = new AbortController();
@@ -88,6 +91,7 @@ export function EditorStart() {
       navigate(`/editor/${p.id}`);
     } catch (ex) {
       if (controller.signal.aborted || (ex as Error)?.name === 'AbortError') return; // отменено пользователем — тихо
+      if ((ex as Error).message === 'web_limit') return; // окно уже показано
       if ((ex as Error).message === 'quota_exceeded') setUpgrade(true);
       else toast((ex as Error).message === 'noMcmeta' ? t('estart.noMcmeta') : t('estart.readFail'), 'err');
     } finally {
@@ -106,6 +110,7 @@ export function EditorStart() {
         <p className="muted estart-sub">
           {t('estart.sub')} <span className="chip estart-quota"><CalendarClock /> {t('limits.today', { used: Math.min(used, limit), max: limit })}</span>
         </p>
+        {!isDesktop && <p className="chip chip-gold" style={{ marginBottom: 16 }}>{t('estart.webHint')}</p>}
 
         <div className="estart-grid">
           {/* Новый */}

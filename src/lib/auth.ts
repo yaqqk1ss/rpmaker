@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { ADMIN_EMAILS, LEGAL_VERSION } from './legal';
 import { supabase } from './supabaseClient';
+import { cleanRef } from './referral';
 
 /*
  * Аккаунты — через Supabase Auth (email/password) + таблицу public.profiles.
@@ -32,12 +33,14 @@ export interface User {
   banned?: boolean;
   consent: Consent;
   createdAt: number;
+  /** реферальный код партнёра, по чьей ссылке зарегистрировался (виден админу) */
+  referredBy?: string;
 }
 
 interface ProfileRow {
   id: string; email: string; name: string; avatar: string | null; plan: Plan; banned: boolean;
   consent_terms_at: number; consent_terms_version: string; consent_marketing: boolean; consent_marketing_at: number | null;
-  created_at: number;
+  created_at: number; referred_by?: string | null;
 }
 
 /** Сколько новых паков можно создать за день */
@@ -132,6 +135,7 @@ function toUser(row: ProfileRow): User {
       marketing: row.consent_marketing, marketingAt: row.consent_marketing_at ?? undefined,
     },
     createdAt: row.created_at,
+    referredBy: row.referred_by ?? undefined,
   };
 }
 
@@ -159,7 +163,7 @@ function mapAuthError(error: { status?: number; message: string }, fallback: Aut
 export const authApi = {
   /** 'pendingConfirmation' — если в Supabase включено подтверждение почты: аккаунт создан,
    *  но сессии ещё нет, пока пользователь не перейдёт по ссылке из письма. */
-  async register(name: string, emailRaw: string, password: string, opts: { terms: boolean; marketing: boolean }): Promise<User | 'pendingConfirmation'> {
+  async register(name: string, emailRaw: string, password: string, opts: { terms: boolean; marketing: boolean; ref?: string }): Promise<User | 'pendingConfirmation'> {
     const nick = await checkNick(name);
     if (nick.error) throw new AuthError('name', nick.error);
     const { value: email, ok } = checkEmail(emailRaw);
@@ -181,6 +185,7 @@ export const authApi = {
           consent_terms_version: LEGAL_VERSION,
           consent_marketing: opts.marketing,
           consent_marketing_at: opts.marketing ? now : null,
+          ref: cleanRef(opts.ref) || undefined,
         },
       },
     });

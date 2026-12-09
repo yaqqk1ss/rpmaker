@@ -34,6 +34,17 @@ declare global {
 export const bridge = typeof window !== 'undefined' ? window.rpm : undefined;
 export const isDesktop = !!bridge?.isDesktop;
 
+/** Публичный репозиторий только для релизов — основной rpmaker приватный (исходники не должны
+ *  быть видны), а GitHub не даёт анонимно скачивать ассеты релизов из приватного репо.
+ *  /latest/download/<файл> — стабильная ссылка на ассет последнего релиза (не меняется при обновлении
+ *  версии), работает только если имя файла в каждом релизе совпадает — см. build.nsis.artifactName. */
+export const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker-releases/releases/latest/download/RPMaker-Setup.exe';
+export const goDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener');
+
+/** Веб-версия — демо: один пак на аккаунт (на Free), чтобы продолжить — приложение. Это воронка,
+ *  а не защита: настоящие лимиты (дневной, тариф) по-прежнему проверяет сервер. */
+export const WEB_PACK_LIMIT = 1;
+
 /** Сохранить zip: в exe — системный диалог, в браузере — загрузка файла. */
 export async function saveZip(name: string, bytes: Uint8Array, title?: string): Promise<string | null> {
   if (bridge) return bridge.saveZip(name, bytes, title);

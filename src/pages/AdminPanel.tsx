@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Ban, Check, Crown, ExternalLink, ShieldCheck, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Ban, Check, Copy, Crown, ExternalLink, ShieldCheck, Search, Trash2, X } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { Lightbox } from '../components/Lightbox';
@@ -8,11 +8,12 @@ import { toast } from '../components/Toast';
 import { authApi, isAdmin, useAuth, User } from '../lib/auth';
 import { galleryApi, GalleryPack } from '../lib/gallery';
 import { followApi } from '../lib/social';
+import { refLink } from '../lib/referral';
 import { useT } from '../i18n';
 import './Profile.css';
 import './AdminPanel.css';
 
-type Tab = 'users' | 'gallery' | 'shots';
+type Tab = 'users' | 'gallery' | 'shots' | 'refs';
 type PendingShot = { pack: GalleryPack; shot: NonNullable<GalleryPack['screenshots']>[number] };
 
 /** Админ-панель: пользователи (бан, Pro) и модерация галереи */
@@ -43,6 +44,18 @@ export function AdminPanel() {
     const needle = q.trim().toLowerCase();
     return !needle ? users : users.filter((u) => u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
   }, [users, q]);
+
+  /** регистрации по реф-кодам: код → сколько пришло и сколько из них уже на Pro */
+  const refs = useMemo(() => {
+    const m = new Map<string, { total: number; pro: number }>();
+    users.forEach((u) => {
+      if (!u.referredBy) return;
+      const r = m.get(u.referredBy) ?? { total: 0, pro: 0 };
+      r.total++; if (u.plan === 'pro') r.pro++;
+      m.set(u.referredBy, r);
+    });
+    return [...m.entries()].sort((a, b) => b[1].total - a[1].total);
+  }, [users]);
 
   const packNeedle = tab === 'gallery' ? q.trim().toLowerCase() : '';
   const matchesPack = useCallback(
@@ -91,6 +104,7 @@ export function AdminPanel() {
         <div className="admin-tabs">
           <button className={`btn btn-sm ${tab === 'users' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('users')}>{t('admin.usersTab')}</button>
           <button className={`btn btn-sm ${tab === 'gallery' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('gallery')}>{t('admin.galleryTab')}</button>
+          <button className={`btn btn-sm ${tab === 'refs' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('refs')}>{t('admin.refsTab')}</button>
           <button className={`btn btn-sm ${tab === 'shots' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('shots')}>
             {t('admin.shotsTab')}{pendingShots.length > 0 && <span className="chip chip-gold">{pendingShots.length}</span>}
           </button>
@@ -126,6 +140,29 @@ export function AdminPanel() {
                           <button className="btn btn-ghost btn-sm" onClick={() => removeUser(u)}><Trash2 /></button>
                         </>
                       )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : tab === 'refs' ? (
+          <>
+            <p className="muted">{t('admin.refHint')}</p>
+            {refs.length === 0 ? <p className="muted">{t('admin.noRefs')}</p> : (
+              <div className="admin-table panel notch">
+                <div className="admin-row admin-head">
+                  <span>{t('admin.refCode')}</span><span>{t('admin.refSignups')}</span><span>{t('admin.refPro')}</span><span>{t('admin.refLink')}</span>
+                </div>
+                {refs.map(([code, r]) => (
+                  <div className="admin-row" key={code}>
+                    <span><b>{code}</b></span>
+                    <span>{r.total}</span>
+                    <span>{r.pro}</span>
+                    <span className="admin-actions">
+                      <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(code)); toast(t('admin.refCopied')); }}>
+                        <Copy /> {t('admin.refLink')}
+                      </button>
                     </span>
                   </div>
                 ))}

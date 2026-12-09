@@ -80,7 +80,9 @@ create table public.profiles (
   paddle_customer_id         text,
   paddle_subscription_id     text,
   paddle_subscription_status text,
-  paddle_updated_at          timestamptz
+  paddle_updated_at          timestamptz,
+  -- реферальная метка партнёра (см. server/referral.sql); из UPDATE-прав ниже исключена
+  referred_by                text
 );
 create index profiles_paddle_subscription_idx on public.profiles (paddle_subscription_id);
 
@@ -93,7 +95,7 @@ returns trigger
 language plpgsql security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, name, consent_terms_at, consent_terms_version, consent_marketing, consent_marketing_at, created_at)
+  insert into public.profiles (id, email, name, consent_terms_at, consent_terms_version, consent_marketing, consent_marketing_at, created_at, referred_by)
   values (
     new.id, new.email,
     coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
@@ -101,7 +103,8 @@ begin
     coalesce(new.raw_user_meta_data->>'consent_terms_version', ''),
     coalesce((new.raw_user_meta_data->>'consent_marketing')::boolean, false),
     (new.raw_user_meta_data->>'consent_marketing_at')::bigint,
-    (extract(epoch from now()) * 1000)::bigint
+    (extract(epoch from now()) * 1000)::bigint,
+    nullif(left(lower(regexp_replace(coalesce(new.raw_user_meta_data->>'ref', ''), '[^a-zA-Z0-9_-]', '', 'g')), 32), '')
   );
   return new;
 end;

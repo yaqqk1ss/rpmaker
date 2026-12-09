@@ -252,7 +252,7 @@ export function Profile() {
                         onClick={async () => {
                           if (!canCreate(user)) return setLimitOpen(true);
                           try { await duplicate(p.id); toast(t('profile.copied')); }
-                          catch { setLimitOpen(true); }
+                          catch (ex) { if ((ex as Error).message !== 'web_limit') setLimitOpen(true); }
                         }}><Copy /></button>
                       <button className="btn btn-ghost btn-icon btn-sm danger-hover" title={t('common.delete')} aria-label={t('common.delete')} onClick={() => setConfirmDel(p)}><Trash2 /></button>
                     </div>

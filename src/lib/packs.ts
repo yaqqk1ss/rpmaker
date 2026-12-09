@@ -3,6 +3,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval';
 import JSZip from 'jszip';
 import { formatFor, fromLegacyPath, mcmeta, toLegacyPath, versionForFormat } from './versions';
 import { saveZip } from './platform';
+import { useWebGate, webPackLimitReached } from './webGate';
 import { hashDataURL } from './textures';
 import { canCreate, loadQuota, recordCreate, useAuth } from './auth';
 import { supabase } from './supabaseClient';
@@ -168,6 +169,11 @@ export const usePacks = create<PacksState>((set, get) => {
     },
     async create(p, opts) {
       const ownerId = get().ownerId!;
+      // веб-демо: один пак — дальше приложение (воронка, а не защита; см. WEB_PACK_LIMIT)
+      if (webPackLimitReached(useAuth.getState().user?.plan ?? 'free', get().packs.length)) {
+        useWebGate.getState().show();
+        throw new Error('web_limit');
+      }
       const now = Date.now();
       const row = {
         owner_id: ownerId,
