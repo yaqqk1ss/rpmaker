@@ -3,13 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera, Check, Copy, Crown, Download, Pencil, Plus, Search, Trash2, Layers, Clock, PackageOpen, X, Globe2, CalendarClock, Lock, LockOpen, EyeOff, ExternalLink,
-  Loader2, Settings2,
+  Loader2, Settings2, Handshake,
 } from 'lucide-react';
+import { PartnerPanel } from '../components/PartnerPanel';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { PackThumb } from '../components/PackThumb';
 import { PackCardSkeletons } from '../components/GalleryGrid';
 import { Modal } from '../components/Modal';
+import { RefreshButton } from '../components/RefreshButton';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { LimitModal } from '../components/LimitModal';
 import { AccountSettings } from '../components/AccountSettings';
@@ -44,6 +46,7 @@ export function Profile() {
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [portalBusy, setPortalBusy] = useState(false);
+  const [tab, setTab] = useState<'packs' | 'partner'>('packs');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const versions = useMemo(() => Array.from(new Set(packs.map((p) => p.version))).sort((a, b) => cmpVersion(b, a)), [packs]);
@@ -148,10 +151,12 @@ export function Profile() {
               <Link to={`/u/${user.id}`} className="inline-link"><ExternalLink className="inline-ico" /> {t('profile.publicPage')}</Link>
             </p>
             <div className="profile-plan">
-              {user.plan === 'pro'
-                ? <span className="chip chip-gold"><Crown /> {t('profile.planPro')}</span>
-                : <span className="chip">{t('profile.planFree')}</span>}
-              {user.plan === 'pro' && (
+              {user.partner
+                ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
+                : user.plan === 'pro'
+                  ? <span className="chip chip-gold"><Crown /> {t('profile.planPro')}</span>
+                  : <span className="chip">{t('profile.planFree')}</span>}
+              {user.plan === 'pro' && !user.partner && (
                 <button className="btn btn-ghost btn-sm" disabled={portalBusy} onClick={manageSubscription}>
                   {portalBusy ? <Loader2 className="spin" /> : <Settings2 />} {t('profile.manageSubscription')}
                 </button>
@@ -177,10 +182,22 @@ export function Profile() {
           )}
         </motion.section>
 
+        {user.partner && (
+          <div className="admin-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'packs'} className={`btn btn-sm ${tab === 'packs' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('packs')}>{t('profile.title')}</button>
+            <button role="tab" aria-selected={tab === 'partner'} className={`btn btn-sm ${tab === 'partner' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('partner')}><Handshake /> {t('partner.tab')}</button>
+          </div>
+        )}
+
+        {user.partner && tab === 'partner' ? <PartnerPanel /> : (<>
         {/* ---------- Панель фильтров ---------- */}
         <div className="packs-head">
           <h2 className="h-pixel">{t('profile.title')}</h2>
-          <button className="btn btn-primary" onClick={newPack}><Plus /> {t('profile.newPack')}</button>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {/* пустой патч профиля = перечитать его (тариф мог смениться вебхуком) */}
+            <RefreshButton onRefresh={() => Promise.all([usePacks.getState().refresh(), updateUser({})])} />
+            <button className="btn btn-primary" onClick={newPack}><Plus /> {t('profile.newPack')}</button>
+          </span>
         </div>
 
         <div className="packs-toolbar">
@@ -263,6 +280,7 @@ export function Profile() {
             {list.length === 0 && <p className="muted packs-none">{t('profile.nothing')}</p>}
           </motion.div>
         )}
+        </>)}
       </div>
 
       <div className="profile-wrap">

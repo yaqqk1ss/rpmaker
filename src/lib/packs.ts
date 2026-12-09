@@ -111,6 +111,8 @@ interface PacksState {
   packs: Pack[];
   loaded: boolean;
   load(ownerId: string): Promise<void>;
+  /** Принудительно перечитать список с сервера (кнопка «Обновить») */
+  refresh(): Promise<void>;
   create(p: Pick<Pack, 'name' | 'description' | 'version'> & Partial<Pack>, opts?: { count?: boolean; signal?: AbortSignal }): Promise<Pack>;
   /** Сохранить пак из галереи в свою библиотеку. Если лимит исчерпан — пак будет только для скачивания */
   saveFromGallery(g: GalleryPack): Promise<SaveResult>;
@@ -165,6 +167,16 @@ export const usePacks = create<PacksState>((set, get) => {
         loadQuota(ownerId),
       ]);
       if (get().ownerId !== ownerId) return; // успели уйти со страницы/сменить пользователя
+      set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
+    },
+    async refresh() {
+      const ownerId = get().ownerId;
+      if (!ownerId) return;
+      const [{ data, error }] = await Promise.all([
+        supabase.from('packs').select('*').eq('owner_id', ownerId).order('created_at', { ascending: false }),
+        loadQuota(ownerId),
+      ]);
+      if (error || get().ownerId !== ownerId) return; // при ошибке не затираем то, что уже на экране
       set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
     },
     async create(p, opts) {

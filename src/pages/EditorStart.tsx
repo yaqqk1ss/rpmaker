@@ -9,7 +9,7 @@ import { toast } from '../components/Toast';
 import { canCreate, createdToday, DAILY_LIMIT, useAuth } from '../lib/auth';
 import { importZip, usePacks } from '../lib/packs';
 import { DEFAULT_VERSION, formatFor, formatLabel, useVersions, versionGroup } from '../lib/versions';
-import { bridge, isDesktop } from '../lib/platform';
+import { isDesktop, vanilla } from '../lib/platform';
 import { useWebGate, webPackLimitReached } from '../lib/webGate';
 import { getCatalog } from '../lib/textures';
 import { ago, useT } from '../i18n';
@@ -38,7 +38,7 @@ export function EditorStart() {
 
   useEffect(() => {
     useVersions.getState().load().then(() => setVersion((v) => v || useVersions.getState().list[0]));
-    bridge?.vanilla.versions().then((s) => setDownloaded(new Set(s.map((x) => x.id))));
+    vanilla.versions().then((s) => setDownloaded(new Set(s.map((x) => x.id))));
   }, []);
 
   // ушли со страницы (сменили раздел/разлогинились) — обрываем незавершённую загрузку импорта

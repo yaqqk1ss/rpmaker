@@ -1,5 +1,6 @@
 // Мост к Electron (window.rpm из preload). В обычном браузере (npm run dev)
 // его нет — тогда используются запасные варианты, чтобы UI работал и там.
+import { webVanilla } from './webVanilla';
 
 export interface VanillaSource { id: string; kind: 'auto' | 'manual' }
 export interface Release { id: string; releaseTime: string }
@@ -33,6 +34,8 @@ declare global {
 
 export const bridge = typeof window !== 'undefined' ? window.rpm : undefined;
 export const isDesktop = !!bridge?.isDesktop;
+/** Ванильные текстуры: в exe — из кэша на диске, в браузере — скачиваем тот же client.jar в IndexedDB */
+export const vanilla: RpmBridge['vanilla'] = bridge?.vanilla ?? webVanilla;
 
 /** Публичный репозиторий только для релизов — основной rpmaker приватный (исходники не должны
  *  быть видны), а GitHub не даёт анонимно скачивать ассеты релизов из приватного репо.

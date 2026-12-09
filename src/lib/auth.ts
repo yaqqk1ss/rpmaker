@@ -35,12 +35,15 @@ export interface User {
   createdAt: number;
   /** реферальный код партнёра, по чьей ссылке зарегистрировался (виден админу) */
   referredBy?: string;
+  /** партнёр: свой код, тег «Партнёр» и возможности Pro (plan у него 'pro' и на сервере) */
+  partner?: boolean;
+  partnerCode?: string;
 }
 
 interface ProfileRow {
   id: string; email: string; name: string; avatar: string | null; plan: Plan; banned: boolean;
   consent_terms_at: number; consent_terms_version: string; consent_marketing: boolean; consent_marketing_at: number | null;
-  created_at: number; referred_by?: string | null;
+  created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null;
 }
 
 /** Сколько новых паков можно создать за день */
@@ -127,7 +130,7 @@ function toUser(row: ProfileRow): User {
   const admin = ADMIN_EMAILS.includes(row.email);
   return {
     id: row.id, email: row.email, name: row.name, avatar: row.avatar ?? undefined,
-    plan: admin ? 'pro' : row.plan,
+    plan: admin || row.is_partner ? 'pro' : row.plan,
     role: admin ? 'admin' : 'user',
     banned: row.banned,
     consent: {
@@ -136,6 +139,8 @@ function toUser(row: ProfileRow): User {
     },
     createdAt: row.created_at,
     referredBy: row.referred_by ?? undefined,
+    partner: row.is_partner || undefined,
+    partnerCode: row.partner_code ?? undefined,
   };
 }
 
@@ -294,13 +299,13 @@ export const authApi = {
   },
 
   /** Публичные данные любого игрока (для страницы профиля) — без почты */
-  async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number } | null> {
+  async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number; partner?: boolean } | null> {
     const { data: rows } = await supabase.rpc('get_public_profiles', { p_ids: [id] });
-    const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number } | undefined;
+    const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number; is_partner?: boolean } | undefined;
     if (!data || data.banned) return null;
     // роль/план администратора не хранятся отдельно для публичного среза — тут считаем «free»,
     // если это не захардкоженный ADMIN_EMAILS-аккаунт (его почта всё равно не раскрывается)
-    return { id: data.id, name: data.name, avatar: data.avatar ?? undefined, plan: data.plan, role: 'user', createdAt: data.created_at };
+    return { id: data.id, name: data.name, avatar: data.avatar ?? undefined, plan: data.plan, role: 'user', createdAt: data.created_at, partner: data.is_partner || undefined };
   },
 
   /* ---------- Администрирование (сервер ещё раз проверяет is_admin() — см. RPC) ---------- */

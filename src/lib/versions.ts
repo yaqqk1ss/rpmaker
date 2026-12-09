@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { bridge } from './platform';
+import { vanilla } from './platform';
 
 /**
  * Версии Java Edition и форматы ресурспаков.
@@ -36,7 +36,7 @@ export const useVersions = create<VersionsState>((set, get) => ({
   list: KNOWN.map(([id]) => id),
   formats: {},
   async load() {
-    const rel = await bridge?.vanilla.releases();
+    const rel = await vanilla.releases();
     if (rel?.length) {
       const ids = rel.map((r) => r.id);
       const extra = get().list.filter((id) => !ids.includes(id));

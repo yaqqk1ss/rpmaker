@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { bridge, VanillaProgress } from './platform';
+import { vanilla, VanillaProgress } from './platform';
 import { cmpVersion, fromLegacyPath, rememberFormat } from './versions';
 
 /* ============================================================
@@ -199,7 +199,7 @@ export interface BaseCatalog {
 
 /** Прогресс скачивания по версиям — для полосок загрузки в интерфейсе */
 export const useVanillaProgress = create<{ byId: Record<string, VanillaProgress> }>(() => ({ byId: {} }));
-bridge?.vanilla.onProgress((p) => useVanillaProgress.setState((s) => ({ byId: { ...s.byId, [p.id]: p } })));
+vanilla.onProgress((p) => useVanillaProgress.setState((s) => ({ byId: { ...s.byId, [p.id]: p } })));
 
 const catalogCache = new Map<string, Promise<BaseCatalog>>();
 
@@ -214,25 +214,23 @@ export function getCatalog(requested: string): Promise<BaseCatalog> {
 }
 
 async function listFor(version: string) {
-  const raw = await bridge!.vanilla.list(version);
+  const raw = await vanilla.list(version);
   return Array.from(new Set(raw.map(fromLegacyPath))).sort();
 }
 
 async function buildCatalog(requested: string): Promise<BaseCatalog> {
   let error: string | undefined;
-  if (bridge) {
-    const r = await bridge.vanilla.ensure(requested);
-    if (r.ok) {
-      rememberFormat(requested, r.format);
-      return { kind: 'vanilla', version: requested, requested, paths: await listFor(requested) };
-    }
-    error = r.error ?? 'download';
-    // нет интернета — берём ближайшую уже скачанную версию
-    const sources = await bridge.vanilla.versions();
-    if (sources.length) {
-      const chosen = [...sources].sort((a, b) => Math.abs(cmpVersion(a.id, requested)) - Math.abs(cmpVersion(b.id, requested)))[0];
-      return { kind: 'vanilla', version: chosen.id, requested, paths: await listFor(chosen.id), error };
-    }
+  const r = await vanilla.ensure(requested);
+  if (r.ok) {
+    rememberFormat(requested, r.format);
+    return { kind: 'vanilla', version: requested, requested, paths: await listFor(requested) };
+  }
+  error = r.error ?? 'download';
+  // нет интернета — берём ближайшую уже скачанную версию
+  const sources = await vanilla.versions();
+  if (sources.length) {
+    const chosen = [...sources].sort((a, b) => Math.abs(cmpVersion(a.id, requested)) - Math.abs(cmpVersion(b.id, requested)))[0];
+    return { kind: 'vanilla', version: chosen.id, requested, paths: await listFor(chosen.id), error };
   }
   return { kind: 'demo', version: requested, requested, paths: DEMO_PATHS, error };
 }
@@ -243,9 +241,9 @@ export function readBase(cat: BaseCatalog, path: string): Promise<string | null>
   const key = `${cat.kind}:${cat.version}:${path}`;
   if (!readCache.has(key)) {
     readCache.set(key, (async () => {
-      if (cat.kind === 'demo' || !bridge) return readDemo(path);
-      return (await bridge.vanilla.read(cat.version, path))
-        ?? (await bridge.vanilla.read(cat.version, path.replace(/^block\//, 'blocks/').replace(/^item\//, 'items/')));
+      if (cat.kind === 'demo') return readDemo(path);
+      return (await vanilla.read(cat.version, path))
+        ?? (await vanilla.read(cat.version, path.replace(/^block\//, 'blocks/').replace(/^item\//, 'items/')));
     })());
   }
   return readCache.get(key)!;

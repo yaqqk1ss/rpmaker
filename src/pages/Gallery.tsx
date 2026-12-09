@@ -6,6 +6,7 @@ import { Search, Images, UserCheck } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
 import { GalleryGrid } from '../components/GalleryGrid';
+import { RefreshButton } from '../components/RefreshButton';
 import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { useAuth } from '../lib/auth';
@@ -33,12 +34,12 @@ export function Gallery() {
   const [onlyFollowing, setOnlyFollowing] = useState(false);
   const [following, setFollowing] = useState<Set<string> | null>(null);
 
-  const reload = useCallback(() => {
+  const reload = useCallback(() => (
     galleryApi.list(useAuth.getState().user?.id).then((fresh) => {
       setItems(fresh);
       idbSet(GALLERY_CACHE_KEY, fresh).catch(() => {});
-    });
-  }, []);
+    })
+  ), []);
   useEffect(() => {
     // закэшированный список показываем сразу — но не позже свежего, если тот успел раньше
     let freshLoaded = false;
@@ -103,6 +104,10 @@ export function Gallery() {
               <UserCheck /> {t('gallery.following')}
             </button>
           )}
+          <RefreshButton onRefresh={() => Promise.all([
+            reload(),
+            user ? followApi.list(user.id).then((ids) => setFollowing(new Set(ids))) : null,
+          ])} />
         </div>
 
         {items && items.length > 0 && list.length === 0

@@ -1,0 +1,19 @@
+.partner { display: grid; gap: 16px; }
+.partner-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.partner-head h2 { margin: 0 0 4px; }
+.partner-head p { margin: 0; }
+.partner-card { padding: 18px 20px; display: grid; gap: 10px; }
+.partner-link { display: flex; gap: 10px; }
+.partner-link .input { flex: 1; min-width: 0; }
+.partner-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.partner-stats li { padding: 16px; display: grid; gap: 6px; }
+.partner-stats b { font-size: 22px; }
+.partner-stats span { color: var(--muted, #9aa3b2); font-size: 13px; }
+.partner-rates { margin: -4px 0 0; }
+.partner-bar { height: 10px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.partner-bar i { display: block; height: 100%; background: var(--gold, #f5c542); transition: width 0.4s ease; }
+.partner-withdraw { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.partner-history { padding: 6px 16px; }
+.partner-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.partner-row:last-child { border-bottom: 0; }
+.partner-row .chip { margin-left: auto; }

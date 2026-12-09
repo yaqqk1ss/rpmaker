@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Crown, PackageX } from 'lucide-react';
+import { ArrowLeft, Crown, Handshake, PackageX } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
+import { RefreshButton } from '../components/RefreshButton';
 import { GalleryGrid } from '../components/GalleryGrid';
 import { FollowButton } from '../components/FollowButton';
 import { Avatar } from '../components/Avatar';
@@ -31,14 +32,16 @@ export function PublicProfile() {
   const [auth, setAuth] = useState(false);
 
   const reload = useCallback(() => {
-    if (!id) return;
-    galleryApi.byOwner(id, useAuth.getState().user?.id).then(setItems);
-    followApi.followerCount(id).then(setFollowers);
-    followApi.followingCount(id).then(setFollowing);
+    if (!id) return Promise.resolve();
+    return Promise.all([
+      galleryApi.byOwner(id, useAuth.getState().user?.id).then(setItems),
+      followApi.followerCount(id).then(setFollowers),
+      followApi.followingCount(id).then(setFollowing),
+    ]);
   }, [id]);
 
   useEffect(() => { if (id) authApi.publicProfile(id).then(setTarget); }, [id]);
-  useEffect(reload, [reload, user?.id]);
+  useEffect(() => { reload(); }, [reload, user?.id]);
 
   if (!id) return null;
 
@@ -46,7 +49,10 @@ export function PublicProfile() {
     <div>
       <AppHeader onLogin={() => setAuth(true)} />
       <div className="profile-wrap">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/gallery')}><ArrowLeft /> {t('pub.back')}</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate('/gallery')}><ArrowLeft /> {t('pub.back')}</button>
+          <RefreshButton onRefresh={() => Promise.all([reload(), id ? authApi.publicProfile(id).then(setTarget) : null])} />
+        </div>
 
         {target === undefined ? null : target === null ? (
           <div className="packs-empty panel notch" style={{ marginTop: 20 }}>
@@ -60,7 +66,10 @@ export function PublicProfile() {
               <Avatar user={target} size={64} />
               <div>
                 <h1 className="h-pixel" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {target.name} {target.plan === 'pro' && <Crown className="inline-ico gold" />}
+                  {target.name}{' '}
+                  {target.partner
+                    ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
+                    : target.plan === 'pro' && <Crown className="inline-ico gold" />}
                 </h1>
                 <p className="muted">
                   {t.p('plural.followers', followers)} · {t.p('plural.following', following)}

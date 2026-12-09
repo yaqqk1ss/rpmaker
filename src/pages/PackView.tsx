@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Crown, Download, Eye, Lock, BookmarkPlus, BookmarkCheck, PackageX } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { AuthModal } from '../components/AuthModal';
+import { RefreshButton } from '../components/RefreshButton';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { FollowButton } from '../components/FollowButton';
 import { Avatar } from '../components/Avatar';
@@ -37,8 +38,8 @@ export function PackView() {
   const [lightbox, setLightbox] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    if (!id) return;
-    galleryApi.get(id, useAuth.getState().user?.id).then((fresh) => {
+    if (!id) return Promise.resolve();
+    return galleryApi.get(id, useAuth.getState().user?.id).then((fresh) => {
       setPack(fresh);
       idbSet(packCacheKey(id), fresh).catch(() => {});
     });
@@ -116,7 +117,10 @@ export function PackView() {
     <div>
       <AppHeader onLogin={() => setAuth(true)} />
       <div className="profile-wrap pack-view-wrap">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/gallery')}><ArrowLeft /> {t('packPage.back')}</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate('/gallery')}><ArrowLeft /> {t('packPage.back')}</button>
+          <RefreshButton onRefresh={load} />
+        </div>
 
         {pack === undefined ? null : pack === null ? (
           <div className="packs-empty panel notch" style={{ marginTop: 20 }}>

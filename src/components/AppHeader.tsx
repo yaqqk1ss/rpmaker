@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Crown, LogIn, LogOut } from 'lucide-react';
+import { Crown, Handshake, LogIn, LogOut } from 'lucide-react';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { UpgradeModal } from './UpgradeModal';
@@ -29,7 +29,9 @@ export function AppHeader({ onLogin }: { onLogin?(): void }) {
         <LangSwitch />
         {user ? (
           <>
-            {user.plan === 'pro'
+            {user.partner
+              ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
+              : user.plan === 'pro'
               ? <span className="chip chip-gold"><Crown /> Pro</span>
               : <button className="btn btn-gold btn-sm" onClick={() => setUpgrade(true)}><Crown /> {t('nav.buyPro')}</button>}
             <button className="app-header-user" onClick={() => navigate('/profile')} aria-label={t('nav.profile')}>

@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Ban, Check, Copy, Crown, ExternalLink, ShieldCheck, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Ban, Check, Copy, Crown, ExternalLink, Handshake, ShieldCheck, Search, Trash2, X } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { Lightbox } from '../components/Lightbox';
+import { Modal } from '../components/Modal';
+import { RefreshButton } from '../components/RefreshButton';
 import { toast } from '../components/Toast';
 import { authApi, isAdmin, useAuth, User } from '../lib/auth';
 import { galleryApi, GalleryPack } from '../lib/gallery';
 import { followApi } from '../lib/social';
-import { refLink } from '../lib/referral';
+import { cleanRef, refLink } from '../lib/referral';
+import { eur, partnerApi, Payout } from '../lib/partner';
 import { useT } from '../i18n';
 import './Profile.css';
 import './AdminPanel.css';
@@ -29,15 +32,26 @@ export function AdminPanel() {
   const [pendingShots, setPendingShots] = useState<PendingShot[]>([]);
   const [lightbox, setLightbox] = useState<string | null>(null);
 
-  const reloadUsers = useCallback(() => { authApi.admin.list().then(setUsers).catch(() => navigate('/profile')); }, [navigate]);
-  const reloadGallery = useCallback(() => {
-    galleryApi.list().then(setPacks);
-    galleryApi.blocked().then(setBlocked);
-  }, []);
-  const reloadShots = useCallback(() => { galleryApi.pendingScreenshots().then(setPendingShots); }, []);
-  useEffect(reloadUsers, [reloadUsers]);
-  useEffect(reloadGallery, [reloadGallery]);
-  useEffect(reloadShots, [reloadShots]);
+  const [pStats, setPStats] = useState<Awaited<ReturnType<typeof partnerApi.admin.stats>>>([]);
+  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [pick, setPick] = useState('');
+  const [pickQ, setPickQ] = useState('');
+  const [pickCode, setPickCode] = useState('');
+  const [revoke, setRevoke] = useState<User | null>(null);
+
+  const reloadUsers = useCallback(() => authApi.admin.list().then(setUsers).catch(() => navigate('/profile')), [navigate]);
+  const reloadGallery = useCallback(() => Promise.all([
+    galleryApi.list().then(setPacks),
+    galleryApi.blocked().then(setBlocked),
+  ]), []);
+  const reloadShots = useCallback(() => galleryApi.pendingScreenshots().then(setPendingShots), []);
+  // пока partners.sql не применён, RPC нет — тихо оставляем пустые списки
+  const reloadPartners = useCallback(() => Promise.all([
+    partnerApi.admin.stats().then(setPStats).catch(() => setPStats([])),
+    partnerApi.admin.payouts().then(setPayouts).catch(() => setPayouts([])),
+  ]), []);
+  const reloadAll = useCallback(() => Promise.all([reloadUsers(), reloadGallery(), reloadShots(), reloadPartners()]), [reloadUsers, reloadGallery, reloadShots, reloadPartners]);
+  useEffect(() => { reloadAll(); }, [reloadAll]);
   useEffect(() => { if (!isAdmin(me)) navigate('/profile', { replace: true }); }, [me, navigate]);
 
   const filtered = useMemo(() => {
@@ -45,17 +59,19 @@ export function AdminPanel() {
     return !needle ? users : users.filter((u) => u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
   }, [users, q]);
 
-  /** регистрации по реф-кодам: код → сколько пришло и сколько из них уже на Pro */
-  const refs = useMemo(() => {
-    const m = new Map<string, { total: number; pro: number }>();
-    users.forEach((u) => {
-      if (!u.referredBy) return;
-      const r = m.get(u.referredBy) ?? { total: 0, pro: 0 };
-      r.total++; if (u.plan === 'pro') r.pro++;
-      m.set(u.referredBy, r);
-    });
-    return [...m.entries()].sort((a, b) => b[1].total - a[1].total);
-  }, [users]);
+  /** Партнёры, их цифры по коду (считает сервер — только подтверждённые почты) и «чужие» реф-коды */
+  const partners = useMemo(() => users.filter((u) => u.partner), [users]);
+  const statOf = useCallback((code?: string) => pStats.find((s) => s.code === code), [pStats]);
+  const otherRefs = useMemo(() => {
+    const own = new Set(partners.map((u) => u.partnerCode));
+    return pStats.filter((s) => !own.has(s.code)).sort((a, b) => b.total - a.total);
+  }, [pStats, partners]);
+  const pendingOf = useCallback((userId: string) => payouts.filter((p) => p.userId === userId && p.status === 'pending').reduce((n, p) => n + p.amountCents, 0), [payouts]);
+  const candidates = useMemo(() => {
+    const needle = pickQ.trim().toLowerCase();
+    return users.filter((u) => !u.partner && u.id !== me?.id && (!needle || u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle))).slice(0, 50);
+  }, [users, pickQ, me?.id]);
+  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? id.slice(0, 8);
 
   const packNeedle = tab === 'gallery' ? q.trim().toLowerCase() : '';
   const matchesPack = useCallback(
@@ -84,6 +100,30 @@ export function AdminPanel() {
       toast(t('account.deleted'));
     } catch { toast(t('admin.forbidden'), 'err'); }
   }
+  async function addPartner() {
+    if (!pick) return;
+    try {
+      await partnerApi.admin.setPartner(pick, pickCode);
+      toast(t('admin.partnerAdded'));
+      setPick(''); setPickQ(''); setPickCode('');
+      await Promise.all([reloadUsers(), reloadPartners()]);
+    } catch (ex) {
+      const c = (ex as Error).message;
+      toast(t(c === 'code_taken' ? 'admin.codeTaken' : c === 'bad_code' ? 'admin.badCode' : 'admin.partnerFail'), 'err');
+    }
+  }
+  async function revokePartner(u: User) {
+    try {
+      await partnerApi.admin.setPartner(u.id, null);
+      toast(t('admin.partnerRevoked'), 'info');
+      setRevoke(null);
+      await Promise.all([reloadUsers(), reloadPartners()]);
+    } catch { toast(t('admin.partnerFail'), 'err'); }
+  }
+  async function markPaid(id: string) {
+    try { await partnerApi.admin.markPaid(id); toast(t('admin.payoutMarked')); await reloadPartners(); }
+    catch { toast(t('admin.partnerFail'), 'err'); }
+  }
   async function block(p: GalleryPack) { await galleryApi.block(p.id); reloadGallery(); toast(t('admin.blocked')); }
   async function unblock(id: string) { await galleryApi.unblock(id); reloadGallery(); toast(t('admin.unblocked')); }
   async function reviewShot(packId: string, shotId: string, status: 'approved' | 'rejected') {
@@ -99,6 +139,7 @@ export function AdminPanel() {
         <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile')}><ArrowLeft /> {t('admin.back')}</button>
         <h1 className="h-pixel" style={{ margin: '16px 0 20px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <ShieldCheck /> {t('admin.title')}
+          <RefreshButton onRefresh={reloadAll} />
         </h1>
 
         <div className="admin-tabs">
@@ -130,7 +171,8 @@ export function AdminPanel() {
                         <br /><span className="faint">{u.email}</span>
                       </span>
                     </span>
-                    <span>{u.plan === 'pro' ? <span className="chip chip-gold"><Crown /> Pro</span> : <span className="chip">Free</span>}</span>
+                    <span>{u.partner ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
+                      : u.plan === 'pro' ? <span className="chip chip-gold"><Crown /> Pro</span> : <span className="chip">Free</span>}</span>
                     <span>{u.banned ? <span className="chip" style={{ color: 'var(--redstone)' }}>{t('admin.statusBanned')}</span> : <span className="chip chip-grass">{t('admin.statusActive')}</span>}</span>
                     <span className="admin-actions">
                       {u.id !== me?.id && (
@@ -149,18 +191,93 @@ export function AdminPanel() {
         ) : tab === 'refs' ? (
           <>
             <p className="muted">{t('admin.refHint')}</p>
-            {refs.length === 0 ? <p className="muted">{t('admin.noRefs')}</p> : (
+
+            {/* ---- добавить партнёра ---- */}
+            <div className="admin-table panel notch admin-partner-add">
+              <h3 className="h-pixel">{t('admin.addPartnerTitle')}</h3>
+              <div className="admin-partner-form">
+                <input className="input" value={pickQ} placeholder={t('admin.search')} aria-label={t('admin.search')}
+                  onChange={(e) => { setPickQ(e.target.value); setPick(''); }} />
+                <select className="select" value={pick} aria-label={t('admin.pickUser')}
+                  onChange={(e) => {
+                    setPick(e.target.value);
+                    const u = users.find((x) => x.id === e.target.value);
+                    if (u) setPickCode(cleanRef(u.name));
+                  }}>
+                  <option value="">{t('admin.pickUser')}</option>
+                  {candidates.map((u) => <option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}
+                </select>
+                <input className="input" value={pickCode} maxLength={32} placeholder={t('admin.codePh')} aria-label={t('admin.refCode')}
+                  onChange={(e) => setPickCode(cleanRef(e.target.value))} />
+                <button className="btn btn-primary" disabled={!pick || !pickCode} onClick={addPartner}><Handshake /> {t('admin.addPartner')}</button>
+              </div>
+            </div>
+
+            {/* ---- партнёры ---- */}
+            <h3 className="h-pixel admin-sub">{t('admin.partnersTitle')}</h3>
+            {partners.length === 0 ? <p className="muted">{t('admin.noPartners')}</p> : (
+              <div className="admin-table panel notch">
+                <div className="admin-row admin-head admin-row-partner">
+                  <span>{t('admin.colUser')}</span><span>{t('admin.refCode')}</span><span>{t('admin.refConfirmed')}</span><span>{t('admin.refPro')}</span><span>{t('admin.refEarned')}</span><span>{t('admin.colActions')}</span>
+                </div>
+                {partners.map((u) => {
+                  const s = statOf(u.partnerCode);
+                  const pending = pendingOf(u.id);
+                  return (
+                    <div className="admin-row admin-row-partner" key={u.id}>
+                      <span className="admin-user">
+                        <Avatar user={u} size={32} />
+                        <span><b>{u.name}</b><br /><span className="faint">{u.email}</span></span>
+                      </span>
+                      <span><b>{u.partnerCode}</b></span>
+                      <span>{s?.confirmed ?? 0}<span className="faint"> / {s?.total ?? 0}</span></span>
+                      <span>{s?.pro ?? 0}</span>
+                      <span>≈ {eur(s?.earnedCents ?? 0)}{pending > 0 && <><br /><span className="chip chip-gold">{t('admin.payoutPending')}: {eur(pending)}</span></>}</span>
+                      <span className="admin-actions">
+                        <Link className="btn btn-ghost btn-sm" to={`/u/${u.id}`}><ExternalLink /> {t('admin.openProfile')}</Link>
+                        <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(u.partnerCode ?? '')); toast(t('admin.refCopied')); }}><Copy /></button>
+                        <button className="btn btn-ghost btn-sm danger-hover" onClick={() => setRevoke(u)}><Ban /> {t('admin.revokePartner')}</button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ---- заявки на вывод ---- */}
+            <h3 className="h-pixel admin-sub">{t('admin.payoutsTitle')}</h3>
+            {payouts.length === 0 ? <p className="muted">{t('admin.noPayouts')}</p> : (
+              <div className="admin-table panel notch">
+                {payouts.map((p) => (
+                  <div className="admin-row admin-row-pack" key={p.id}>
+                    <span>
+                      <b>{eur(p.amountCents)}</b> · <Link className="inline-link" to={`/u/${p.userId}`}>{nameOf(p.userId)}</Link>
+                      <br /><span className="faint">{p.contact} · {new Date(p.createdAt).toLocaleDateString(t.locale)}</span>
+                    </span>
+                    <span className="admin-actions">
+                      {p.status === 'paid'
+                        ? <span className="chip chip-grass"><Check /> {t('admin.payoutPaid')}</span>
+                        : <button className="btn btn-primary btn-sm" onClick={() => markPaid(p.id)}><Check /> {t('admin.markPaid')}</button>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* ---- остальные реф-коды ---- */}
+            <h3 className="h-pixel admin-sub">{t('admin.otherRefs')}</h3>
+            {otherRefs.length === 0 ? <p className="muted">{t('admin.noRefs')}</p> : (
               <div className="admin-table panel notch">
                 <div className="admin-row admin-head">
-                  <span>{t('admin.refCode')}</span><span>{t('admin.refSignups')}</span><span>{t('admin.refPro')}</span><span>{t('admin.refLink')}</span>
+                  <span>{t('admin.refCode')}</span><span>{t('admin.refConfirmed')}</span><span>{t('admin.refPro')}</span><span>{t('admin.refLink')}</span>
                 </div>
-                {refs.map(([code, r]) => (
-                  <div className="admin-row" key={code}>
-                    <span><b>{code}</b></span>
-                    <span>{r.total}</span>
+                {otherRefs.map((r) => (
+                  <div className="admin-row" key={r.code}>
+                    <span><b>{r.code}</b></span>
+                    <span>{r.confirmed}<span className="faint"> / {r.total}</span></span>
                     <span>{r.pro}</span>
                     <span className="admin-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(code)); toast(t('admin.refCopied')); }}>
+                      <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(r.code)); toast(t('admin.refCopied')); }}>
                         <Copy /> {t('admin.refLink')}
                       </button>
                     </span>
@@ -227,6 +344,13 @@ export function AdminPanel() {
         )}
       </div>
       <Lightbox src={lightbox} onClose={() => setLightbox(null)} />
+      <Modal open={!!revoke} onClose={() => setRevoke(null)} title={t('admin.revokeTitle')} width={440}>
+        <p className="muted" style={{ marginTop: 0 }}>{t('admin.revokeText', { name: revoke?.name ?? '' })}</p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 20 }}>
+          <button className="btn btn-ghost" onClick={() => setRevoke(null)}>{t('common.cancel')}</button>
+          <button className="btn btn-danger" onClick={() => revoke && revokePartner(revoke)}><Ban /> {t('admin.revokePartner')}</button>
+        </div>
+      </Modal>
     </div>
   );
 }
