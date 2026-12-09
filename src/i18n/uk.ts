@@ -186,7 +186,7 @@ export const uk: typeof ru = {
   editor: {
     back: 'Профіль', saving: 'Зберігаю…', saved: 'Збережено', undo: 'Скасувати (Ctrl+Z)', redo: 'Повторити (Ctrl+Y)', export: 'Експорт',
     textures: 'Текстури', findInPack: 'Знайти в паку', all: 'Усі', emptyLeft: 'Пак порожній. Натисни «Додати» й обери, що перемалювати.',
-    tools: 'Інструменти', size: 'Розмір', sizeN: 'Розмір {n}', sizeCustom: 'Свій розмір пензля', filled: 'Залитий', move: 'Трансформація (перетягнути — перемістити, за кут — змінити розмір)', scaleUp: 'Збільшити шар', scaleDown: 'Зменшити шар', mirror: 'Дзеркало', mirrorTip: 'Дзеркально (M)', grid: 'Сітка', gridTip: 'Сітка (T)',
+    tools: 'Інструменти', size: 'Розмір', sizeN: 'Розмір {n}', sizeCustom: 'Свій розмір пензля', filled: 'Залитий', move: 'Трансформація (перетягнути — перемістити, за кут — змінити розмір)', mirror: 'Дзеркало', mirrorTip: 'Дзеркально (M)', grid: 'Сітка', gridTip: 'Сітка (T)',
     zoomOut: 'Зменшити', zoomIn: 'Збільшити',
     original: 'Оригінал', holdToCompare: 'Утримуй, щоб порівняти', reset: 'Скинути', png: 'PNG', hd: 'HD ×2', hdTip: 'Збільшити роздільність удвічі',
     emptyTitleNone: 'Що перемалюємо першим?', emptyTitleSome: 'Обери текстуру ліворуч',

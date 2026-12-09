@@ -41,7 +41,6 @@ interface EditorState {
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
   applyReplace(to: RGBA): number;
-  scaleActive(factor: number): void;
   addLayer(name: string, pixels: Pixels): boolean;
   removeLayer(id: string): void;
   moveLayer(id: string, dir: 'up' | 'down'): void;
@@ -131,15 +130,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     replacePixels(pixels, hits, replaceFrom, to, replaceKeepShade);
     get().touch();
     return hits.length;
-  },
-  scaleActive(factor) {
-    const cur = get().pixels;
-    if (!cur) return;
-    get().snapshot();
-    const scaled = scalePixels(cur, factor);
-    const { layers, activeLayerId } = get();
-    const nextLayers = layers.length ? layers.map((l) => (l.id === activeLayerId ? { ...l, pixels: scaled } : l)) : layers;
-    set({ pixels: scaled, layers: nextLayers, rev: get().rev + 1 });
   },
 
   addLayer(name, imgPixels) {
@@ -372,10 +362,6 @@ export function scalePixelsFrom(p: Pixels, factorX: number, factorY: number, ax:
     }
   }
   return out;
-}
-
-export function scalePixels(p: Pixels, factor: number): Pixels {
-  return scalePixelsFrom(p, factor, factor, p.w / 2, p.h / 2);
 }
 
 export function compositeLayers(layers: Layer[]): Pixels {

@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Expand, Shrink, Replace, ArrowRight,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight,
 } from 'lucide-react';
 import { exportPack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
@@ -316,14 +316,6 @@ export function Editor() {
                   {ed.moveActive && <motion.span layoutId="tool-bg" className="ed-tool-bg" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
                   <Move />
                   <span className="ed-tip">{t('editor.move')} <span className="kbd">Ctrl+T</span></span>
-                </button>
-                <button className="ed-tool" onClick={() => useEditor.getState().scaleActive(1.1)} aria-label={t('editor.scaleUp')}>
-                  <Expand />
-                  <span className="ed-tip">{t('editor.scaleUp')}</span>
-                </button>
-                <button className="ed-tool" onClick={() => useEditor.getState().scaleActive(1 / 1.1)} aria-label={t('editor.scaleDown')}>
-                  <Shrink />
-                  <span className="ed-tip">{t('editor.scaleDown')}</span>
                 </button>
               </div>
 
