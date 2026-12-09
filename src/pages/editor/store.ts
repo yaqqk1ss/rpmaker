@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { clonePixels, Pixels } from '../../lib/textures';
 
-export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade';
+export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade' | 'replace';
 export type RGBA = [number, number, number, number];
 
 /** Слой (Pro): несколько PNG друг над другом, рисуем на активном, итог — плоский композит */
@@ -17,6 +17,10 @@ interface EditorState {
   fillShapes: boolean;
   zoom: number;
   recent: string[];
+  /** Замена цвета: что заменяем (выбирается кликом по рисунку), допуск 0–100 %, сохранять ли полутона */
+  replaceFrom: RGBA | null;
+  replaceTol: number;
+  replaceKeepShade: boolean;
 
   path: string | null;
   pixels: Pixels | null;
@@ -41,6 +45,8 @@ interface EditorState {
   redo(): boolean;
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
+  /** Заменить цвет replaceFrom на to по всей активной текстуре. Возвращает число изменённых пикселей */
+  applyReplace(to: RGBA): number;
   /** Увеличить/уменьшить содержимое активного слоя вокруг центра, не меняя размер холста
    *  (Photoshop-style scale) — то, что вышло за край, обрезается, освободившееся место прозрачно */
   scaleActive(factor: number): void;
@@ -72,6 +78,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   fillShapes: false,
   zoom: 24,
   recent: [],
+  replaceFrom: null,
+  replaceTol: 12,
+  replaceKeepShade: true,
 
   path: null,
   pixels: null,
@@ -127,6 +136,16 @@ export const useEditor = create<EditorState>((set, get) => ({
   pushRecent(hex) {
     const r = get().recent.filter((c) => c !== hex);
     set({ recent: [hex, ...r].slice(0, 12) });
+  },
+  applyReplace(to) {
+    const { pixels, replaceFrom, replaceTol, replaceKeepShade } = get();
+    if (!pixels || !replaceFrom) return 0;
+    const hits = matchColor(pixels, replaceFrom, replaceTol);
+    if (!hits.length) return 0;
+    get().snapshot();
+    replacePixels(pixels, hits, replaceFrom, to, replaceKeepShade);
+    get().touch();
+    return hits.length;
   },
   scaleActive(factor) {
     const cur = get().pixels;
@@ -286,6 +305,36 @@ export function shadePx(p: Pixels, x: number, y: number, amount: number) {
   for (let k = 0; k < 3; k++) {
     const v = p.data[i + k];
     p.data[i + k] = amount > 0 ? v + (255 - v) * amount : v * (1 + amount);
+  }
+}
+
+/** Индексы (в пикселях) всех непрозрачных пикселей, чей цвет близок к from. tol — процент 0–100 от
+ *  максимального расстояния в RGB; 0 — только точное совпадение */
+export function matchColor(p: Pixels, from: RGBA, tol: number): number[] {
+  const out: number[] = [];
+  const max = Math.sqrt(3) * 255;
+  const lim = (Math.max(0, tol) / 100) * max;
+  const lim2 = lim * lim;
+  for (let i = 0, n = p.w * p.h; i < n; i++) {
+    const o = i * 4;
+    if (!p.data[o + 3]) continue;
+    const dr = p.data[o] - from[0], dg = p.data[o + 1] - from[1], db = p.data[o + 2] - from[2];
+    if (dr * dr + dg * dg + db * db <= lim2) out.push(i);
+  }
+  return out;
+}
+
+/** Перекрасить найденные пиксели. keepShade — сохранить разницу между оттенками (светлее/темнее
+ *  исходного цвета), чтобы текстура не превратилась в плоское пятно; альфа пикселя сохраняется */
+export function replacePixels(p: Pixels, hits: number[], from: RGBA, to: RGBA, keepShade: boolean) {
+  const k = to[3] / 255;
+  for (const i of hits) {
+    const o = i * 4;
+    for (let c = 0; c < 3; c++) {
+      const v = keepShade ? to[c] + (p.data[o + c] - from[c]) : to[c];
+      p.data[o + c] = Math.max(0, Math.min(255, v));
+    }
+    p.data[o + 3] = Math.round(p.data[o + 3] * k);
   }
 }
 

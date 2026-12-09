@@ -207,9 +207,14 @@ export const en: typeof ru = {
     autosave: 'Everything is saved automatically',
     removeTitle: 'Remove texture?', removeText: '“{name}” will leave the pack along with your edits. The game will show the original again.', removeBtn: 'Remove',
     removeAria: 'Remove {name}', removeTip: 'Remove from pack',
-    toolNames: { pencil: 'Brush', eraser: 'Eraser', fill: 'Fill', picker: 'Color picker', line: 'Line', rect: 'Rectangle', shade: 'Light / shade (LMB / RMB)' },
+    toolNames: { pencil: 'Brush', eraser: 'Eraser', fill: 'Fill', picker: 'Color picker', line: 'Line', rect: 'Rectangle', shade: 'Light / shade (LMB / RMB)', replace: 'Replace color' },
+    replace: {
+      from: 'Replace', fromTip: 'Color to replace — left-click the drawing', toTip: 'Replace with — the primary color (right-click the drawing to take it from the image)',
+      tol: 'Tolerance {p}%', tolTip: 'How similar colors are replaced too', tolAria: 'Color replace tolerance',
+      keep: 'Keep shading', apply: 'Replace ({n})', pick: 'Pick a color on the image', done: 'Pixels replaced: {n}',
+    },
     addTitle: 'Add textures', addSearch: 'Search: diamond, oak, sword…', inPack: 'in pack', nothingFound: 'Nothing found', addN: 'Add ({n})',
-    loading: 'Loading…', preview: 'Preview', previewBlock: 'Block',
+    loading: 'Loading…', preview: 'Preview', previewBlock: 'Block', preview3dHint: 'Drag to rotate, wheel to zoom, double-click to reset', modelsLoading: 'Loading block models…', modelsFailed: 'Block models need internet — showing a plain cube',
     palette: {
       hex: 'HEX', opacity: 'Opacity {p}%', textureColors: 'Texture colors', recent: 'Recent', palette: 'Palette',
       hint: 'LMB sets the main color, RMB the second one. Alt + click on the canvas picks a color.', swap: 'Swap (X)',
@@ -255,7 +260,7 @@ export const en: typeof ru = {
     },
   },
   categories: {
-    block: 'Blocks', item: 'Items', entity: 'Entities', gui: 'Interface', environment: 'Environment', particle: 'Particles',
+    block: 'Blocks', item: 'Items', entity: 'Entities', gui: 'Interface', environment: 'Sky & weather', particle: 'Particles',
     painting: 'Paintings', mob_effect: 'Effects', models: 'Models', misc: 'Misc', colormap: 'Color maps', effect: 'Effects',
     font: 'Font', map: 'Maps', trims: 'Trims', trim: 'Trims',
   },

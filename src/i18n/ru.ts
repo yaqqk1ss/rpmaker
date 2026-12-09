@@ -205,9 +205,14 @@ export const ru = {
     autosave: 'Всё сохраняется автоматически',
     removeTitle: 'Убрать текстуру?', removeText: '«{name}» уйдёт из пака вместе с твоими правками. В игре снова будет оригинал.', removeBtn: 'Убрать',
     removeAria: 'Убрать {name}', removeTip: 'Убрать из пака',
-    toolNames: { pencil: 'Кисть', eraser: 'Ластик', fill: 'Заливка', picker: 'Пипетка', line: 'Линия', rect: 'Прямоугольник', shade: 'Свет / тень (ЛКМ / ПКМ)' },
+    toolNames: { pencil: 'Кисть', eraser: 'Ластик', fill: 'Заливка', picker: 'Пипетка', line: 'Линия', rect: 'Прямоугольник', shade: 'Свет / тень (ЛКМ / ПКМ)', replace: 'Замена цвета' },
+    replace: {
+      from: 'Заменить', fromTip: 'Какой цвет заменяем — ЛКМ по рисунку', toTip: 'На какой — основной цвет (ПКМ по рисунку берёт его с картинки)',
+      tol: 'Допуск {p}%', tolTip: 'Насколько похожие цвета тоже заменять', tolAria: 'Допуск замены цвета',
+      keep: 'Сохранить тени', apply: 'Заменить ({n})', pick: 'Выбери цвет на рисунке', done: 'Заменено пикселей: {n}',
+    },
     addTitle: 'Добавить текстуры', addSearch: 'Поиск: diamond, oak, sword…', inPack: 'в паке', nothingFound: 'Ничего не найдено', addN: 'Добавить ({n})',
-    loading: 'Загрузка…', preview: 'Превью', previewBlock: 'Блок',
+    loading: 'Загрузка…', preview: 'Превью', previewBlock: 'Блок', preview3dHint: 'Тяни — вращать, колесо — масштаб, двойной клик — сброс', modelsLoading: 'Загружаю модели блоков…', modelsFailed: 'Модели блоков недоступны без интернета — показан простой куб',
     palette: {
       hex: 'HEX', opacity: 'Прозрачность {p}%', textureColors: 'Цвета текстуры', recent: 'Недавние', palette: 'Палитра',
       hint: 'ЛКМ — основной цвет, ПКМ — второй. Alt + клик по холсту — пипетка.', swap: 'Поменять местами (X)',
@@ -253,7 +258,7 @@ export const ru = {
     },
   },
   categories: {
-    block: 'Блоки', item: 'Предметы', entity: 'Сущности', gui: 'Интерфейс', environment: 'Окружение', particle: 'Частицы',
+    block: 'Блоки', item: 'Предметы', entity: 'Сущности', gui: 'Интерфейс', environment: 'Небо и погода', particle: 'Частицы',
     painting: 'Картины', mob_effect: 'Эффекты', models: 'Модели', misc: 'Разное', colormap: 'Цветокарты', effect: 'Эффекты',
     font: 'Шрифт', map: 'Карты', trims: 'Отделка', trim: 'Отделка',
   },

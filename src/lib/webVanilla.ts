@@ -39,7 +39,8 @@ function parsePackVersion(json: { pack_version?: number | { resource_major?: num
   return null;
 }
 
-async function download(id: string): Promise<void> {
+/** Скачать client.jar версии и проверить контрольную сумму. Общий для текстур и моделей (3D-превью). */
+export async function fetchJar(id: string, emit: (p: VanillaProgress) => void = () => {}): Promise<{ zip: JSZip; size: number }> {
   const entry = (await getManifest()).versions.find((v) => v.id === id);
   if (!entry) throw new Error('unknown-version');
   const meta = await (await fetch(entry.url)).json();
@@ -66,7 +67,27 @@ async function download(id: string): Promise<void> {
   if (sha !== client.sha1) throw new Error('checksum');
 
   emit({ id, stage: 'extract', received, total: client.size });
-  const zip = await JSZip.loadAsync(jar);
+  return { zip: await JSZip.loadAsync(jar), size: client.size };
+}
+
+const MODELS_PREFIX = 'assets/minecraft/models/';
+/** Модели блоков и предметов из jar: 'block/torch' → JSON. Нужны 3D-превью (см. lib/blockModel.ts) */
+export async function extractModels(zip: JSZip): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const [name, f] of Object.entries(zip.files)) {
+    if (f.dir || !name.startsWith(MODELS_PREFIX) || !name.endsWith('.json')) continue;
+    const key = name.slice(MODELS_PREFIX.length, -5);
+    if (!key.startsWith('block/') && !key.startsWith('item/')) continue;
+    try { out[key] = JSON.parse(await f.async('string')); } catch { /* битая модель — пропускаем */ }
+  }
+  return out;
+}
+export const MODELS_KEY = (id: string) => `rpm.models.${id}`;
+
+async function download(id: string): Promise<void> {
+  const { zip, size } = await fetchJar(id, emit);
+  const client = { size };
+  const received = size;
   const files: Record<string, Uint8Array> = {};
   let format: [number, number] | null = null;
   for (const [name, f] of Object.entries(zip.files)) {
@@ -76,6 +97,8 @@ async function download(id: string): Promise<void> {
       try { format = parsePackVersion(JSON.parse(await f.async('string'))); } catch { /* нет формата — не страшно */ }
     }
   }
+  // модели кладём рядом, чтобы 3D-превью не качало тот же jar второй раз
+  await idbSet(MODELS_KEY(id), await extractModels(zip)).catch(() => {});
   const out: Entry = { format, files };
   await idbSet(KEY(id), out).catch(() => {}); // кэш необязателен — не вышло, скачаем в следующий раз
   loaded.set(id, out);

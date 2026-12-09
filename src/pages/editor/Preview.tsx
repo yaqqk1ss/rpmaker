@@ -1,73 +1,183 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { compositeLayers, useEditor } from './store';
-import { isCubeShaped } from '../../lib/textures';
-import '../../components/PaintingCube.css';
+import { BaseCatalog, isCubeShaped, loadPixels, Pixels, readBase } from '../../lib/textures';
+import { cubeQuads, humanoidKind, humanoidQuads, ModelDB, modelQuads, Quad, spriteQuads } from '../../lib/blockModel';
+import { getModels } from '../../lib/modelData';
+import { Viewer3D } from '../../lib/gl3d';
 import { useT } from '../../i18n';
 
-type Mode = 'cube' | 'tile' | 'flat';
+type Mode = 'model' | 'tile' | 'flat';
 
-/** Живое превью: блок в 3D, плитка 3×3 или плоско */
-export function Preview() {
+interface Props {
+  /** Текстуры пака (путь → data-URL): модели берут оттуда уже перерисованные соседние текстуры */
+  textures: Record<string, { data: string; updatedAt: number }>;
+  catalog: BaseCatalog | null;
+}
+
+/** Базы моделей по версии — разбор JSON и индекс «текстура → модель» строятся один раз */
+const dbCache = new Map<string, ModelDB>();
+
+/** Живое превью: настоящая 3D-модель (блок, предмет, броня, скин), плитка 3×3 или плоско */
+export function Preview({ textures, catalog }: Props) {
   const t = useT();
   const rawPixels = useEditor((s) => s.pixels);
   const layers = useEditor((s) => s.layers);
   const path = useEditor((s) => s.path);
   const rev = useEditor((s) => s.rev);
   const pixels = layers.length > 1 ? compositeLayers(layers) : rawPixels;
-  // дверь, люк, наковальня и т. п. — не полный куб, показывать их кубом неправильно
-  const isBlock = !!path && path.startsWith('block/') && isCubeShaped(path);
-  const [mode, setMode] = useState<Mode>('cube');
-  const effective: Mode = !isBlock && mode === 'cube' ? 'flat' : mode;
-  const faces = useRef<(HTMLCanvasElement | null)[]>([]);
-  const tileRef = useRef<HTMLCanvasElement>(null);
 
+  const hk = path ? humanoidKind(path) : null;
+  const kind: 'humanoid' | 'sprite' | 'block' | null = hk ? 'humanoid' : path?.startsWith('item/') ? 'sprite' : path?.startsWith('block/') ? 'block' : null;
+  const isSky = !!path && path.startsWith('environment/');
+  // солнце и луна в игре рисуются добавлением света: чёрный фон картинки не виден (аналог режима screen)
+  const additive = isSky && /\/(sun|moon)/.test(path!);
+
+  const [mode, setMode] = useState<Mode>('model');
+  const [glFailed, setGlFailed] = useState(false);
+  const has3d = !!kind && !glFailed;
+  const effective: Mode = !has3d && mode === 'model' ? 'flat' : mode;
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const tileRef = useRef<HTMLCanvasElement>(null);
+  const [viewer, setViewer] = useState<Viewer3D | null>(null);
+  const [db, setDb] = useState<ModelDB | null>(null);
+  const [modelsState, setModelsState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const texRef = useRef(textures);
+  texRef.current = textures;
+  const latest = useRef<Pixels | null>(null);
+  latest.current = pixels;
+  const texCache = useRef(new Map<string, Promise<Pixels | null>>());
+
+  /* ---------- Плоский режим и плитка 3×3 ---------- */
   useEffect(() => {
     if (!pixels) return;
+    const t = tileRef.current;
+    if (!t) return;
     // для анимированных (высоких) текстур берём первый кадр
     const fw = pixels.w, fh = Math.min(pixels.h, pixels.w);
     const img = new ImageData(new Uint8ClampedArray(pixels.data.slice(0, fw * fh * 4)), fw, fh);
-    for (const c of faces.current) {
-      if (!c) continue;
-      c.width = fw; c.height = fh;
-      c.getContext('2d')!.putImageData(img, 0, 0);
-    }
-    const t = tileRef.current;
-    if (t) {
-      const n = effective === 'tile' ? 3 : 1;
-      t.width = fw * n; t.height = fh * n;
-      const ctx = t.getContext('2d')!;
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) ctx.putImageData(img, x * fw, y * fh);
-    }
+    const n = effective === 'tile' ? 3 : 1;
+    t.width = fw * n; t.height = fh * n;
+    const ctx = t.getContext('2d')!;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) ctx.putImageData(img, x * fw, y * fh);
   }, [pixels, rev, effective]);
 
+  /* ---------- WebGL-просмотрщик ---------- */
+  const show3d = effective === 'model' && has3d;
+  useEffect(() => {
+    if (!show3d || !canvasRef.current) return;
+    let v: Viewer3D;
+    try { v = new Viewer3D(canvasRef.current); } catch { setGlFailed(true); return; }
+    setViewer(v);
+    return () => { v.dispose(); setViewer(null); };
+  }, [show3d]);
+
+  /* ---------- Модели блоков: подгружаем один раз на версию ---------- */
+  const version = catalog?.version;
+  const wantModels = kind === 'block' && catalog?.kind === 'vanilla' && !!version;
+  useEffect(() => {
+    if (!wantModels || !version) return;
+    const cached = dbCache.get(version);
+    if (cached) { setDb(cached); return; }
+    let alive = true;
+    setModelsState('loading');
+    getModels(version).then((raw) => {
+      if (!alive) return;
+      if (!raw) { setModelsState('failed'); return; }
+      const d = new ModelDB(raw);
+      dbCache.set(version, d);
+      setDb(d);
+      setModelsState('idle');
+    });
+    return () => { alive = false; };
+  }, [wantModels, version]);
+
+  /** Картинка текстуры по id модели ('block/anvil_top'): сначала из пака, потом оригинал из игры */
+  const loadTex = (id: string): Promise<Pixels | null> => {
+    const key = id + '.png';
+    const mine = texRef.current[key];
+    const cacheKey = mine ? `${key}@${mine.updatedAt}` : `${version}:${key}`;
+    let p = texCache.current.get(cacheKey);
+    if (!p) {
+      p = (async () => {
+        if (mine) return loadPixels(mine.data);
+        const d = catalog ? await readBase(catalog, key) : null;
+        return d ? loadPixels(d) : null;
+      })().catch(() => null);
+      texCache.current.set(cacheKey, p);
+    }
+    return p;
+  };
+
+  /* ---------- Сборка сцены при смене текстуры/модели ---------- */
+  const texId = path ? path.replace(/\.png$/, '') : '';
+  const blockModel = useMemo(() => (kind === 'block' && db && path ? db.modelForBlockTexture(path) : null), [kind, db, path]);
+  useEffect(() => {
+    if (!viewer || !path || !kind || !latest.current) return;
+    let alive = true;
+    const live = latest.current;
+    let quads: Quad[] = [];
+    if (kind === 'humanoid') quads = humanoidQuads(hk!, live.w, live.h);
+    else if (kind === 'sprite') quads = spriteQuads(texId, live);
+    else {
+      const resolved = blockModel && db ? db.resolve(blockModel) : null;
+      if (resolved?.elements.length) quads = modelQuads(resolved);
+      if (!quads.length) quads = isCubeShaped(path) ? cubeQuads(texId) : spriteQuads(texId, live);
+    }
+    viewer.setQuads(quads);
+    const ids = [...new Set(quads.map((q) => q.tex))];
+    for (const id of ids) {
+      if (id === 'self' || id === texId) { viewer.setTexture(id, live); continue; }
+      loadTex(id).then((px) => { if (alive && px) viewer.setTexture(id, px); });
+    }
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewer, path, kind, blockModel, db]);
+
+  /* ---------- Правки на холсте — сразу в 3D ---------- */
+  const frame = useRef(0);
+  useEffect(() => {
+    if (!viewer || !kind || !pixels) return;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const id = kind === 'humanoid' ? 'self' : texId;
+      if (kind === 'sprite') viewer.setQuads(spriteQuads(texId, pixels)); // контур с толщиной зависит от рисунка
+      viewer.setTexture(id, pixels);
+      // та же текстура может быть обёрткой «self» и id — у блока всегда id
+    });
+    return () => cancelAnimationFrame(frame.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewer, pixels, rev, kind, texId]);
+
   if (!pixels) return null;
+
+  const modes: Mode[] = has3d ? ['model', 'tile', 'flat'] : ['flat', 'tile'];
+  const label = (m: Mode) => (m === 'model' ? '3D' : m === 'tile' ? '3×3' : '1×');
 
   return (
     <div className="preview">
       <div className="preview-head">
         <h4 className="pal-title">{t('editor.preview')}</h4>
         <div className="seg" role="tablist">
-          {(isBlock ? (['cube', 'tile', 'flat'] as Mode[]) : (['flat', 'tile'] as Mode[])).map((m) => (
+          {modes.map((m) => (
             <button key={m} role="tab" aria-selected={effective === m} className={effective === m ? 'on' : ''} onClick={() => setMode(m)}>
-              {m === 'cube' ? t('editor.previewBlock') : m === 'tile' ? '3×3' : '1×'}
+              {label(m)}
             </button>
           ))}
         </div>
       </div>
-      <div className="preview-stage">
-        {effective === 'cube' ? (
-          <div className="cube-stage" style={{ '--cube': '84px' } as React.CSSProperties}>
-            <div className="cube-shadow" />
-            <div className="cube">
-              {(['top', 'left', 'right'] as const).map((f, i) => (
-                <canvas key={f} ref={(el) => { faces.current[i] = el; }} className={`pixel face face-${f}`} />
-              ))}
-            </div>
-          </div>
+      <div className={`preview-stage ${isSky ? 'sky' : ''}`}>
+        {show3d ? (
+          <canvas key="gl" ref={canvasRef} className="preview-gl" title={t('editor.preview3dHint')} />
         ) : (
-          <canvas ref={tileRef} className={`pixel preview-flat ${effective === 'flat' && !isBlock ? 'item' : ''}`} />
+          <canvas key="flat" ref={tileRef} className={`pixel preview-flat ${effective === 'flat' && kind !== 'block' && !isSky ? 'item' : ''} ${additive ? 'screen' : ''}`} />
         )}
       </div>
+      {show3d && (
+        <p className="preview-note faint">
+          {kind === 'block' && modelsState === 'loading' ? t('editor.modelsLoading') : kind === 'block' && modelsState === 'failed' ? t('editor.modelsFailed') : t('editor.preview3dHint')}
+        </p>
+      )}
     </div>
   );
 }

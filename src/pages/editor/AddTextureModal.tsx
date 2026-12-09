@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Search, Info } from 'lucide-react';
 import { Modal } from '../../components/Modal';
-import { BaseCatalog, categoryOf, prettyName, readBase } from '../../lib/textures';
+import { BaseCatalog, categoryOf, matchesQuery, prettyName, readBase } from '../../lib/textures';
 import { useT } from '../../i18n';
 
 /** Миниатюра, которая грузит картинку только когда видна на экране */
@@ -40,16 +40,16 @@ export function AddTextureModal({ open, onClose, catalog, inPack, onAdd }: Props
   const cats = useMemo(() => {
     const m = new Map<string, number>();
     catalog?.paths.forEach((p) => m.set(categoryOf(p), (m.get(categoryOf(p)) ?? 0) + 1));
-    // блоки и предметы — первыми, остальное по количеству
-    const order = (c: string) => (c === 'block' ? 0 : c === 'item' ? 1 : 2);
+    // блоки, предметы и небо — первыми, остальное по количеству
+    const order = (c: string) => (c === 'block' ? 0 : c === 'item' ? 1 : c === 'environment' ? 2 : 3);
     return [...m.entries()].sort((a, b) => order(a[0]) - order(b[0]) || b[1] - a[1]);
   }, [catalog]);
 
   useEffect(() => { if (cats.length && !cats.some(([c]) => c === cat)) setCat(cats[0][0]); }, [cats, cat]);
 
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase().replace(/\s+/g, '_');
-    return (catalog?.paths ?? []).filter((p) => (needle ? p.includes(needle) : categoryOf(p) === cat));
+    const needle = q.trim();
+    return (catalog?.paths ?? []).filter((p) => (needle ? matchesQuery(p, needle) : categoryOf(p) === cat));
   }, [catalog, q, cat]);
 
   const toggle = (p: string) => setSel((s) => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n; });

@@ -5,16 +5,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Expand, Shrink,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Expand, Shrink, Replace, ArrowRight,
 } from 'lucide-react';
 import { exportPack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
 import {
-  BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, pixelHash, pixelsToDataURL, prettyName, readBase, useVanillaProgress,
+  BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, matchesQuery, pixelHash, pixelsToDataURL, prettyName, readBase, useVanillaProgress,
 } from '../../lib/textures';
 import { useVersions } from '../../lib/versions';
 import { useT } from '../../i18n';
-import { compositeLayers, MAX_BRUSH_SIZE, MIN_ZOOM, Tool, useEditor } from './store';
+import { compositeLayers, matchColor, MAX_BRUSH_SIZE, MIN_ZOOM, rgbaCss, Tool, useEditor } from './store';
 import { PixelCanvas } from './PixelCanvas';
 import { Palette } from './Palette';
 import { Preview } from './Preview';
@@ -29,15 +29,27 @@ import { toast } from '../../components/Toast';
 import { LogoMark } from '../../components/Logo';
 import './Editor.css';
 
-const TOOLS: { id: Tool; icon: typeof Brush; key: string }[] = [
-  { id: 'pencil', icon: Brush, key: 'B' },
-  { id: 'eraser', icon: Eraser, key: 'E' },
-  { id: 'fill', icon: PaintBucket, key: 'G' },
-  { id: 'picker', icon: Pipette, key: 'I' },
-  { id: 'line', icon: Slash, key: 'L' },
-  { id: 'rect', icon: Square, key: 'U' },
-  { id: 'shade', icon: SunMoon, key: 'S' },
+// code — физическая клавиша (KeyboardEvent.code): не зависит от раскладки, поэтому работает и в русской/украинской
+const TOOLS: { id: Tool; icon: typeof Brush; key: string; code: string }[] = [
+  { id: 'pencil', icon: Brush, key: 'B', code: 'KeyB' },
+  { id: 'eraser', icon: Eraser, key: 'E', code: 'KeyE' },
+  { id: 'fill', icon: PaintBucket, key: 'G', code: 'KeyG' },
+  { id: 'picker', icon: Pipette, key: 'I', code: 'KeyI' },
+  { id: 'line', icon: Slash, key: 'L', code: 'KeyL' },
+  { id: 'rect', icon: Square, key: 'U', code: 'KeyU' },
+  { id: 'shade', icon: SunMoon, key: 'S', code: 'KeyS' },
+  { id: 'replace', icon: Replace, key: 'R', code: 'KeyR' },
 ];
+
+/** Поля, в которые реально вводят текст: в них горячие клавиши не перехватываем. Ползунки, цвета,
+ *  чекбоксы и кнопки после клика сохраняют фокус — раньше из-за них клавиши «умирали» до следующего клика */
+function isTyping(el: EventTarget | null): boolean {
+  const t = el as HTMLElement | null;
+  if (!t || !t.closest) return false;
+  if (t.closest('[role=dialog], textarea, select, [contenteditable=""], [contenteditable=true]')) return true;
+  const inp = t.closest('input') as HTMLInputElement | null;
+  return !!inp && !['color', 'range', 'checkbox', 'radio', 'button', 'file'].includes(inp.type);
+}
 
 const QUICK = ['block/stone.png', 'block/dirt.png', 'block/oak_planks.png', 'block/diamond_ore.png', 'item/diamond.png', 'item/iron_sword.png', 'item/apple.png', 'block/bricks.png', 'block/grass_block_side.png'];
 
@@ -197,31 +209,32 @@ export function Editor() {
     toast(t('editor.hdDone', { w: p.w * 2, h: p.h * 2 }));
   }
 
-  /* ---------- Горячие клавиши ---------- */
+  /* ---------- Горячие клавиши ----------
+   * По e.code, а не e.key: так B/E/G/Ctrl+Z работают в любой раскладке (в русской e.key — «и», «у», «п»…) */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('input, textarea, select, [role=dialog]')) return;
+      if (isTyping(e.target)) return;
       const s = useEditor.getState();
-      const k = e.key.toLowerCase();
+      const c = e.code;
       if (e.ctrlKey || e.metaKey) {
-        if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (s.undo()) save(); }
-        else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (s.redo()) save(); }
-        else if (k === 's') { e.preventDefault(); toast(t('editor.autosave'), 'info'); }
-        else if (k === 'e') { e.preventDefault(); doExport(); }
-        else if (k === 't') { e.preventDefault(); s.set({ moveActive: !s.moveActive }); }
+        if (c === 'KeyZ' && !e.shiftKey) { e.preventDefault(); if (s.undo()) save(); }
+        else if (c === 'KeyY' || (c === 'KeyZ' && e.shiftKey)) { e.preventDefault(); if (s.redo()) save(); }
+        else if (c === 'KeyS') { e.preventDefault(); toast(t('editor.autosave'), 'info'); }
+        else if (c === 'KeyE') { e.preventDefault(); doExport(); }
+        else if (c === 'KeyT') { e.preventDefault(); if (!e.repeat) s.set({ moveActive: !s.moveActive }); }
         return;
       }
-      const tool = TOOLS.find((x) => x.key.toLowerCase() === k || (k === 'и' && x.id === 'pencil'));
+      if (e.altKey) return;
+      const tool = TOOLS.find((x) => x.code === c);
       if (tool) { s.set({ tool: tool.id, moveActive: false }); return; }
-      if (k === 'x') s.set({ primary: s.secondary, secondary: s.primary });
-      else if (k === 'm') s.set({ mirror: !s.mirror });
-      else if (k === 't') s.set({ grid: !s.grid });
-      else if (k === 'escape') s.set({ moveActive: false });
-      else if (k === '=' || k === '+') s.set({ zoom: s.zoom >= 1 ? Math.min(64, s.zoom + 2) : Math.min(1, s.zoom * 2) });
-      else if (k === '-') s.set({ zoom: s.zoom > 2 ? s.zoom - 2 : Math.max(MIN_ZOOM, s.zoom / 2) });
-      else if (k === '[') s.set({ size: Math.max(1, s.size - 1) });
-      else if (k === ']') s.set({ size: Math.min(MAX_BRUSH_SIZE, s.size + 1) });
+      if (c === 'KeyX') { if (!e.repeat) s.set({ primary: s.secondary, secondary: s.primary }); }
+      else if (c === 'KeyM') { if (!e.repeat) s.set({ mirror: !s.mirror }); }
+      else if (c === 'KeyT') { if (!e.repeat) s.set({ grid: !s.grid }); }
+      else if (c === 'Escape') s.set({ moveActive: false });
+      else if (c === 'Equal' || c === 'NumpadAdd') s.set({ zoom: s.zoom >= 1 ? Math.min(64, s.zoom + 2) : Math.min(1, s.zoom * 2) });
+      else if (c === 'Minus' || c === 'NumpadSubtract') s.set({ zoom: s.zoom > 2 ? s.zoom - 2 : Math.max(MIN_ZOOM, s.zoom / 2) });
+      else if (c === 'BracketLeft') s.set({ size: Math.max(1, s.size - 1) });
+      else if (c === 'BracketRight') s.set({ size: Math.min(MAX_BRUSH_SIZE, s.size + 1) });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -230,7 +243,7 @@ export function Editor() {
   /* ---------- Список текстур пака ---------- */
   const entries = useMemo(() => Object.values(pack?.textures ?? {}).sort((a, b) => a.path.localeCompare(b.path)), [pack?.textures]);
   const cats = useMemo(() => Array.from(new Set(entries.map((e) => categoryOf(e.path)))), [entries]);
-  const shown = entries.filter((e) => (filter === 'all' || categoryOf(e.path) === filter) && (!q || e.path.includes(q.trim().toLowerCase().replace(/\s+/g, '_'))));
+  const shown = entries.filter((e) => (filter === 'all' || categoryOf(e.path) === filter) && (!q || matchesQuery(e.path, q)));
   const inPack = useMemo(() => new Set(entries.map((e) => e.path)), [entries]);
   const quick = catalog ? QUICK.filter((p) => catalog.paths.includes(p) && !inPack.has(p)).slice(0, 6) : [];
 
@@ -358,6 +371,7 @@ export function Editor() {
                     <input type="checkbox" checked={ed.fillShapes} onChange={(e) => ed.set({ fillShapes: e.target.checked })} /> {t('editor.filled')}
                   </label>
                 )}
+                {ed.tool === 'replace' && <ReplaceOptions onApplied={save} />}
                 <button className={`ed-chipbtn ${ed.mirror ? 'on' : ''}`} onClick={() => ed.set({ mirror: !ed.mirror })} aria-pressed={ed.mirror} title={t('editor.mirrorTip')}>
                   <FlipHorizontal2 /> {t('editor.mirror')}
                 </button>
@@ -433,7 +447,7 @@ export function Editor() {
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
-              {tab === 'paint' ? (<><Preview /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
+              {tab === 'paint' ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
                 : tab === 'pack' ? <PackPanel pack={pack} onExport={doExport} exporting={exporting} />
                   : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
             </motion.div>
@@ -452,6 +466,45 @@ export function Editor() {
           <button className="btn btn-danger" onClick={() => doRemove(confirmRemove!)}><Trash2 /> {t('editor.removeBtn')}</button>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+/** Параметры инструмента «Замена цвета»: что → на что, допуск, сохранение полутонов */
+function ReplaceOptions({ onApplied }: { onApplied(): void }) {
+  const t = useT();
+  const from = useEditor((s) => s.replaceFrom);
+  const to = useEditor((s) => s.primary);
+  const tol = useEditor((s) => s.replaceTol);
+  const keep = useEditor((s) => s.replaceKeepShade);
+  const pixels = useEditor((s) => s.pixels);
+  const rev = useEditor((s) => s.rev);
+  const set = useEditor((s) => s.set);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const count = useMemo(() => (pixels && from ? matchColor(pixels, from, tol).length : 0), [pixels, from, tol, rev]);
+  const apply = () => {
+    const n = useEditor.getState().applyReplace(to);
+    if (!n) return;
+    set({ replaceFrom: null });
+    onApplied();
+    toast(t('editor.replace.done', { n }));
+  };
+  return (
+    <div className="ed-opt ed-replace">
+      <span className="faint">{t('editor.replace.from')}</span>
+      <i className={`ed-rswatch checker ${from ? '' : 'empty'}`} title={t('editor.replace.fromTip')}><b style={{ background: from ? rgbaCss(from) : 'transparent' }} /></i>
+      <ArrowRight className="ed-rarrow" />
+      <i className="ed-rswatch checker" title={t('editor.replace.toTip')}><b style={{ background: rgbaCss(to) }} /></i>
+      <label className="ed-rtol" title={t('editor.replace.tolTip')}>
+        <span className="faint">{t('editor.replace.tol', { p: tol })}</span>
+        <input type="range" className="range" min={0} max={60} value={tol} onChange={(e) => set({ replaceTol: +e.target.value })} aria-label={t('editor.replace.tolAria')} />
+      </label>
+      <label className="ed-check">
+        <input type="checkbox" checked={keep} onChange={(e) => set({ replaceKeepShade: e.target.checked })} /> {t('editor.replace.keep')}
+      </label>
+      <button className="btn btn-primary btn-sm" disabled={!from || !count} onClick={apply}>
+        <Replace /> {from ? t('editor.replace.apply', { n: count }) : t('editor.replace.pick')}
+      </button>
     </div>
   );
 }

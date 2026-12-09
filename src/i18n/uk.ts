@@ -207,9 +207,14 @@ export const uk: typeof ru = {
     autosave: 'Усе зберігається автоматично',
     removeTitle: 'Прибрати текстуру?', removeText: '«{name}» зникне з паку разом із твоїми змінами. У грі знову буде оригінал.', removeBtn: 'Прибрати',
     removeAria: 'Прибрати {name}', removeTip: 'Прибрати з паку',
-    toolNames: { pencil: 'Пензель', eraser: 'Гумка', fill: 'Заливка', picker: 'Піпетка', line: 'Лінія', rect: 'Прямокутник', shade: 'Світло / тінь (ЛКМ / ПКМ)' },
+    toolNames: { pencil: 'Пензель', eraser: 'Гумка', fill: 'Заливка', picker: 'Піпетка', line: 'Лінія', rect: 'Прямокутник', shade: 'Світло / тінь (ЛКМ / ПКМ)', replace: 'Заміна кольору' },
+    replace: {
+      from: 'Замінити', fromTip: 'Який колір замінюємо — ЛКМ по малюнку', toTip: 'На який — основний колір (ПКМ по малюнку бере його з картинки)',
+      tol: 'Допуск {p}%', tolTip: 'Наскільки схожі кольори теж замінювати', tolAria: 'Допуск заміни кольору',
+      keep: 'Зберегти тіні', apply: 'Замінити ({n})', pick: 'Обери колір на малюнку', done: 'Замінено пікселів: {n}',
+    },
     addTitle: 'Додати текстури', addSearch: 'Пошук: diamond, oak, sword…', inPack: 'у паку', nothingFound: 'Нічого не знайдено', addN: 'Додати ({n})',
-    loading: 'Завантаження…', preview: 'Перегляд', previewBlock: 'Блок',
+    loading: 'Завантаження…', preview: 'Перегляд', previewBlock: 'Блок', preview3dHint: 'Тягни — обертати, колесо — масштаб, подвійний клік — скинути', modelsLoading: 'Завантажую моделі блоків…', modelsFailed: 'Моделі блоків недоступні без інтернету — показано простий куб',
     palette: {
       hex: 'HEX', opacity: 'Прозорість {p}%', textureColors: 'Кольори текстури', recent: 'Нещодавні', palette: 'Палітра',
       hint: 'ЛКМ — основний колір, ПКМ — другий. Alt + клік по полотну — піпетка.', swap: 'Поміняти місцями (X)',
@@ -255,7 +260,7 @@ export const uk: typeof ru = {
     },
   },
   categories: {
-    block: 'Блоки', item: 'Предмети', entity: 'Істоти', gui: 'Інтерфейс', environment: 'Довкілля', particle: 'Частинки',
+    block: 'Блоки', item: 'Предмети', entity: 'Істоти', gui: 'Інтерфейс', environment: 'Небо та погода', particle: 'Частинки',
     painting: 'Картини', mob_effect: 'Ефекти', models: 'Моделі', misc: 'Різне', colormap: 'Кольорові карти', effect: 'Ефекти',
     font: 'Шрифт', map: 'Мапи', trims: 'Оздоблення', trim: 'Оздоблення',
   },

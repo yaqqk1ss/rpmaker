@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  blendPx, Bounds, brush, compositeLayers, floodFill, getPx, linePoints, MIN_ZOOM, opaqueBounds, rectPoints, RGBA, scalePixelsFrom, shadePx,
+  blendPx, Bounds, brush, compositeLayers, floodFill, getPx, linePoints, matchColor, MIN_ZOOM, opaqueBounds, rectPoints, RGBA, scalePixelsFrom, shadePx,
   shiftPixels, useEditor,
 } from './store';
 import { clonePixels, Pixels, rgbaToHex } from '../../lib/textures';
@@ -77,6 +77,8 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const size = useEditor((s) => s.size);
   const primary = useEditor((s) => s.primary);
   const mirror = useEditor((s) => s.mirror);
+  const replaceFrom = useEditor((s) => s.replaceFrom);
+  const replaceTol = useEditor((s) => s.replaceTol);
 
   useEffect(() => { if (!moveActive) setHoverHandle(null); }, [moveActive]);
   // Конец сессии перемещения (выключили инструмент) или смена активного слоя — начинать
@@ -216,14 +218,27 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       ctx.setLineDash([]);
     }
 
+    // замена цвета: подсветить пиксели, которые будут перекрашены
+    if (tool === 'replace' && replaceFrom && pixels && !dragging && !showOriginal) {
+      const hits = matchColor(pixels, replaceFrom, replaceTol);
+      ctx.fillStyle = 'rgba(255,95,193,0.42)';
+      ctx.strokeStyle = '#ff5fc1';
+      ctx.lineWidth = 1;
+      for (const i of hits) {
+        const x = (i % pixels.w) * zoom, y = Math.floor(i / pixels.w) * zoom;
+        ctx.fillRect(x, y, zoom, zoom);
+        if (zoom >= 8) ctx.strokeRect(x + 0.5, y + 0.5, zoom - 1, zoom - 1);
+      }
+    }
+
     // курсор
     if (hover && !showOriginal) {
-      const pts = tool === 'fill' || tool === 'picker' ? [hover] : brush(hover[0], hover[1], tool === 'line' || tool === 'rect' ? 1 : size);
+      const pts = tool === 'fill' || tool === 'picker' || tool === 'replace' ? [hover] : brush(hover[0], hover[1], tool === 'line' || tool === 'rect' ? 1 : size);
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       for (const [x, y] of pts) ctx.strokeRect(x * zoom + 1, y * zoom + 1, zoom - 2, zoom - 2);
     }
-  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror, moveActive, hoverHandle]);
+  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror, moveActive, hoverHandle, replaceFrom, replaceTol]);
 
   useEffect(render, [render, rev]);
 
@@ -413,6 +428,15 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     const activeTool = e.altKey ? 'picker' : st.tool;
 
     if (activeTool === 'picker') { pick(x, y, button); return; }
+    if (activeTool === 'replace') {
+      // ЛКМ — какой цвет заменяем, ПКМ — на какой (основной цвет); оба берутся прямо с рисунка
+      if (x < 0 || y < 0 || x >= pixels.w || y >= pixels.h) return;
+      const c = getPx(pixels, x, y);
+      if (!c[3]) return;
+      st.set(button === 2 ? { primary: c } : { replaceFrom: c });
+      if (button === 2) st.pushRecent(rgbaToHex(c[0], c[1], c[2]));
+      return;
+    }
     st.snapshot();
     stroke.current = { button, start: [x, y], last: [x, y], shaded: new Set(), painted: new Set(), preview: [] };
 
@@ -518,7 +542,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const activeCorner = resize.current?.corner ?? hoverHandle;
   const cursor = panning ? 'grabbing'
     : activeCorner ? resizeCursor[activeCorner]
-      : moveActive ? 'move' : tool === 'picker' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+      : moveActive ? 'move' : tool === 'picker' || tool === 'replace' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
 
   return (
     <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>

@@ -74,7 +74,7 @@
 .ed-tool:hover .ed-tip, .ed-tool:focus-visible .ed-tip { opacity: 1; translate: 0 -50%; }
 
 .ed-options {
-  display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px 0 78px; flex: none;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 52px; padding: 6px 16px 6px 78px; flex: none;
   box-shadow: inset 0 -2px 0 var(--line-soft);
 }
 .ed-opt { display: flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -96,6 +96,16 @@
 .ed-chipbtn:hover { color: var(--text); background: var(--surface-2); }
 .ed-chipbtn.on { color: var(--text); box-shadow: inset 0 0 0 2px var(--lapis); background: rgba(91, 124, 255, 0.14); }
 .ed-chipbtn svg { width: 16px; height: 16px; }
+/* Замена цвета */
+.ed-replace { gap: 8px; flex-wrap: wrap; }
+.ed-rswatch { position: relative; width: 28px; height: 28px; flex: none; display: block; box-shadow: 0 0 0 2px var(--line); }
+.ed-rswatch b { position: absolute; inset: 0; }
+.ed-rswatch.empty { box-shadow: 0 0 0 2px var(--line); background-image: none; }
+.ed-rswatch.empty::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: var(--text-faint); }
+.ed-rarrow { width: 16px; height: 16px; color: var(--text-faint); flex: none; }
+.ed-rtol { display: flex; align-items: center; gap: 6px; }
+.ed-rtol .range { width: 90px; }
+.ed-replace .btn svg { width: 15px; height: 15px; }
 .ed-zoom { min-width: 54px; text-align: center; font-weight: 600; font-size: 13px; color: var(--text-dim); }
 
 .canvas-wrap {
@@ -183,8 +193,15 @@
 .seg { display: flex; box-shadow: inset 0 0 0 2px var(--line); }
 .seg button { border: 0; cursor: pointer; padding: 3px 9px; font-weight: 600; font-size: 12px; background: transparent; color: var(--text-dim); }
 .seg button.on { background: var(--surface-3); color: var(--text); }
-.preview-stage { height: 160px; display: grid; place-items: center; overflow: hidden; }
+.preview-stage { height: 190px; display: grid; place-items: center; overflow: hidden; }
 .preview-stage .cube-stage { height: 160px; }
+.preview-gl { width: 100%; height: 190px; display: block; cursor: grab; touch-action: none; }
+.preview-gl:active { cursor: grabbing; }
+.preview-note { margin: 6px 0 0; font-size: 11.5px; text-align: center; }
+/* небо: градиент дня с горизонтом — на нём солнце, луна и облака читаются как в игре */
+.preview-stage.sky { background: linear-gradient(180deg, #79a6ff 0%, #a9c9ff 62%, #c9ddff 100%); box-shadow: inset 0 0 0 2px var(--line); }
+.preview-stage.sky .preview-flat { image-rendering: pixelated; }
+.preview-flat.screen { mix-blend-mode: screen; }
 .preview-flat { width: 120px; height: 120px; }
 .preview-flat.item { width: 96px; height: 96px; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.4)); }
 

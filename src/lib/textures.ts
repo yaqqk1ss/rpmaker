@@ -252,6 +252,97 @@ export function readBase(cat: BaseCatalog, path: string): Promise<string | null>
 /** Демо-текстура по пути — для анимаций на главной */
 export function demoTexture(path: string): string | null { return readDemo(path); }
 
+/* ============================================================
+   Поиск текстур: кроме английских имён файлов понимает русские/украинские слова
+   («небо», «факел», «меч», «хмара»…) — раньше по ним не находилось ничего.
+   Ключ — начало слова (стем), значение — какие куски пути искать.
+   ============================================================ */
+const SEARCH_ALIASES: [string[], string[]][] = [
+  [['sky', 'небо', 'неба', 'небес', 'weather', 'погод', 'celestial'], ['environment/']],
+  [['sun', 'солнц', 'сонц', 'сонечк'], ['environment/sun', 'celestial/sun']],
+  [['moon', 'лун', 'місяц', 'мiсяц'], ['moon']],
+  [['cloud', 'облак', 'хмар'], ['clouds']],
+  [['star', 'звезд', 'звёзд', 'зір', 'зор'], ['end_sky', 'environment/']],
+  [['rain', 'дожд', 'дощ'], ['rain']],
+  [['snow', 'снег', 'сніг', 'снiг'], ['snow']],
+  [['torch', 'факел', 'смолоскип'], ['torch']],
+  [['sword', 'меч'], ['sword']],
+  [['mace', 'булав'], ['mace']],
+  [['anvil', 'наковальн', 'ковадл'], ['anvil']],
+  [['pickaxe', 'кирк'], ['pickaxe']],
+  [['axe', 'топор', 'сокир'], ['_axe']],
+  [['shovel', 'лопат'], ['shovel']],
+  [['hoe', 'мотыг', 'мотик'], ['_hoe']],
+  [['diamond', 'алмаз', 'діамант', 'алмаз'], ['diamond']],
+  [['iron', 'желез', 'залiз', 'заліз'], ['iron']],
+  [['gold', 'золот'], ['gold']],
+  [['stone', 'камен', 'камін', 'камiн'], ['stone']],
+  [['dirt', 'земл', 'ґрунт', 'грунт'], ['dirt']],
+  [['oak', 'дуб', 'дерев'], ['oak', 'planks']],
+  [['grass', 'трав'], ['grass']],
+  [['sand', 'песок', 'пісок', 'пiсок'], ['sand']],
+  [['coal', 'угол', 'вугiл', 'вугіл'], ['coal']],
+  [['emerald', 'изумруд', 'смарагд'], ['emerald']],
+  [['armor', 'armour', 'брон'], ['armor', 'equipment/humanoid', '_layer_']],
+  [['helmet', 'шлем', 'шолом'], ['helmet', 'layer_1']],
+  [['chestplate', 'нагрудник', 'кираса'], ['chestplate', 'layer_1']],
+  [['leggings', 'поножи', 'штаны', 'штани'], ['leggings', 'layer_2']],
+  [['boots', 'ботин', 'черевик', 'сапог'], ['boots', 'layer_1']],
+  [['bow', 'лук'], ['bow']],
+  [['arrow', 'стрел', 'стріл'], ['arrow']],
+  [['apple', 'яблок', 'яблук'], ['apple']],
+  [['bread', 'хлеб', 'хліб'], ['bread']],
+  [['chest', 'сундук', 'скрин'], ['chest']],
+  [['door', 'двер'], ['door']],
+  [['glass', 'стекл', 'скло'], ['glass']],
+  [['water', 'вода', 'воду'], ['water']],
+  [['lava', 'лав'], ['lava']],
+  [['fire', 'огон', 'огн', 'вогон', 'вогн'], ['fire']],
+  [['furnace', 'печь', 'печк', 'піч'], ['furnace']],
+  [['crafting', 'верстак'], ['crafting_table']],
+  [['bed', 'кроват', 'ліжк'], ['bed']],
+  [['book', 'книг'], ['book']],
+  [['potion', 'зель', 'зілл', 'зелл'], ['potion']],
+  [['wheat', 'пшениц'], ['wheat']],
+  [['carrot', 'морков', 'морква'], ['carrot']],
+  [['potato', 'картоф', 'картопл'], ['potato']],
+  [['pumpkin', 'тыкв', 'гарбуз'], ['pumpkin']],
+  [['melon', 'арбуз', 'кавун'], ['melon']],
+  [['bone', 'кост', 'кіст'], ['bone']],
+  [['feather', 'перо', 'пір'], ['feather']],
+  [['redstone', 'редстоун'], ['redstone']],
+  [['obsidian', 'обсидиан'], ['obsidian']],
+  [['brick', 'кирпич', 'цегл'], ['brick']],
+  [['wool', 'шерст', 'вовн'], ['wool']],
+  [['leaves', 'лист'], ['leaves']],
+  [['totem', 'тотем'], ['totem']],
+  [['elytra', 'элитр', 'елітр'], ['elytra']],
+  [['trident', 'трезуб', 'тризуб'], ['trident']],
+  [['shield', 'щит'], ['shield']],
+  [['fishing', 'удочк', 'вудк'], ['fishing_rod']],
+  [['ender', 'эндер', 'ендер'], ['ender', 'end_']],
+  [['nether', 'незер', 'нижн'], ['nether']],
+  [['skin', 'скин', 'скін'], ['entity/player']],
+];
+
+/** Подходит ли текстура под поисковую строку (английское имя файла или русское/украинское слово) */
+export function matchesQuery(path: string, raw: string): boolean {
+  const q = raw.trim().toLowerCase();
+  if (!q) return true;
+  const p = path.toLowerCase();
+  if (p.includes(q.replace(/\s+/g, '_'))) return true;
+  // каждое слово запроса должно найтись: либо напрямую в пути, либо через словарь
+  return q.split(/\s+/).every((tok) => {
+    if (p.includes(tok)) return true;
+    for (const [stems, frags] of SEARCH_ALIASES) {
+      if (stems.some((st) => tok.startsWith(st) || (tok.length >= 3 && st.startsWith(tok) && /[^\x00-\x7f]/.test(tok)))) {
+        if (frags.some((f) => p.includes(f))) return true;
+      }
+    }
+    return false;
+  });
+}
+
 export function categoryOf(path: string): string { return path.split('/')[0]; }
 
 /* ============================================================
