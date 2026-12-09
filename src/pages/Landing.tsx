@@ -8,6 +8,7 @@ import { AuthModal } from '../components/AuthModal';
 import { Modal } from '../components/Modal';
 import { PricingCards } from '../components/Pricing';
 import { LangSwitch } from '../components/LangSwitch';
+import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { useAuth } from '../lib/auth';
 import { openCheckout } from '../lib/paddle';
@@ -169,7 +170,7 @@ export function Landing() {
         </section>
       )}
 
-      <footer className="land-foot faint">{t('landing.footer')}</footer>
+      <AppFooter />
 
       <AuthModal open={!!auth} mode={auth ?? 'login'} onClose={() => setAuth(null)} onDone={async () => {
         setAuth(null);

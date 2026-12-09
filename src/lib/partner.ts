@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 
-export const PAYOUT_MIN_CENTS = 5000;
+import { PAYOUT_MIN_CENTS } from './plans';
+export { PAYOUT_MIN_CENTS };
 
 export const eur = (cents: number) => `${(cents / 100).toFixed(2)} €`;
 

@@ -3,6 +3,7 @@ import { ADMIN_EMAILS, LEGAL_VERSION } from './legal';
 import { supabase } from './supabaseClient';
 import { cleanRef } from './referral';
 import { partnerApi } from './partner';
+import { DAILY_LIMIT, PRO_PRICE, FREE_PRICE, RESET_PRICE } from './plans';
 
 export type Plan = 'free' | 'pro';
 export type Role = 'user' | 'admin';
@@ -35,10 +36,7 @@ interface ProfileRow {
   created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null;
 }
 
-export const DAILY_LIMIT: Record<Plan, number> = { free: 2, pro: 10 };
-export const PRO_PRICE = '€2.99';
-export const FREE_PRICE = '€0';
-export const RESET_PRICE = '€1';
+export { DAILY_LIMIT, PRO_PRICE, FREE_PRICE, RESET_PRICE };
 
 export const NICK_MIN = 3;
 export const NICK_MAX = 20;

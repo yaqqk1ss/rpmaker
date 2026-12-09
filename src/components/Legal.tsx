@@ -186,12 +186,18 @@ export function TermsGate() {
   );
 }
 
+const PAGE_PREFIX = { en: '', ru: '/ru', uk: '/uk' } as const;
+const PAGE_SLUG: Partial<Record<LegalDoc, string>> = { terms: 'terms', privacy: 'privacy', refund: 'refunds' };
+
 export function AppFooter() {
   const t = useT();
   return (
     <footer className="app-foot">
       <nav aria-label={t('legal.docs')}>
-        {LEGAL_DOCS.map((d) => <LegalLink key={d} doc={d}>{t(`legal.names.${d}`)}</LegalLink>)}
+        <a href={`${PAGE_PREFIX[t.lang]}/pricing`} target="_blank" rel="noopener noreferrer">{t('nav.pricing')}</a>
+        {LEGAL_DOCS.map((d) => PAGE_SLUG[d]
+          ? <a key={d} href={`${PAGE_PREFIX[t.lang]}/${PAGE_SLUG[d]}`} target="_blank" rel="noopener noreferrer">{t(`legal.names.${d}`)}</a>
+          : <LegalLink key={d} doc={d}>{t(`legal.names.${d}`)}</LegalLink>)}
         <button type="button" className="link-btn" onClick={() => useLegal.getState().openCookies()}>{t('legal.cookieSettings')}</button>
       </nav>
       <div className="app-foot-support">
