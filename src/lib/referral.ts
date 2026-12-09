@@ -28,6 +28,11 @@ export function captureRef(): void {
   } catch { /* приватный режим без localStorage — не критично */ }
 }
 
+/** Забыть запомненный код (ссылка оказалась недействительной) */
+export function clearRef(): void {
+  try { localStorage.removeItem(KEY); } catch { /* ничего */ }
+}
+
 export function getRef(): string {
   try { return cleanRef(localStorage.getItem(KEY)); } catch { return ''; }
 }

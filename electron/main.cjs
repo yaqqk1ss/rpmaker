@@ -337,7 +337,9 @@ app.whenReady().then(() => {
   CACHE_DIR = path.join(app.getPath('userData'), 'vanilla-cache');
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   // приложению не нужны ни камера, ни микрофон, ни геолокация и т. п. — запрещаем всё
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  // единственное исключение — запись в буфер обмена (кнопки «Копировать ссылку»); чтение буфера по-прежнему запрещено
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === 'clipboard-sanitized-write'));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-sanitized-write');
   if (app.isPackaged) Menu.setApplicationMenu(null);
   createWindow();
 });

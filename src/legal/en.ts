@@ -143,4 +143,51 @@ export const legalEn: LegalSet = {
       { h: '4. Appeals', p: ['If a moderator rejected your content by mistake, contact support (Telegram @{telegram} or {email}) and name the pack.'] },
     ],
   },
+
+  partner: {
+    title: 'Partner Program',
+    intro: 'These terms apply to participants of the RPMaker partner program and supplement the Terms of Use. The program is voluntary and does not create an employment or agency relationship.',
+    sections: [
+      { h: '1. Becoming a partner', p: [
+        'An account becomes a partner only by decision of the RPMaker team. We issue a personal code and a link like “site?ref=code”, plus a “Partner” tag and a “Partner” tab in your profile.',
+        'While the account is a partner account, it has Pro features. When the partnership ends they go away, unless the account has its own paid subscription.',
+        'We may decline participation without giving a reason.',
+      ] },
+      { h: '2. What counts as a sign-up', p: [
+        '• A person signed up through your link or entered your code at sign-up, and confirmed their email.',
+        '• A sign-up without a confirmed email is not counted.',
+        '• One person, one account. Your own or fake accounts, repeat sign-ups and sign-ups with disposable addresses are not counted.',
+        'The code cannot be changed after a person signs up: it stays tied to whoever invited them.',
+      ] },
+      { h: '3. Reward', p: [
+        '• You receive a fixed amount for each counted sign-up and a separate amount for each invited person who subscribes to Pro.',
+        '• Current rates are shown in the “Partner” tab. We may change the rates: new rates apply only to sign-ups and subscriptions after the change, amounts already earned are not recalculated.',
+        '• Amounts in the tab are estimates. The final calculation is confirmed at payout.',
+      ] },
+      { h: '4. Withdrawing funds', p: [
+        '• Withdrawal is available once the available amount reaches {minPayout}.',
+        '• Submit a request in the “Partner” tab and say where to send the money (PayPal email, card or wallet). Payouts are made manually.',
+        '• The requested amount is deducted from your balance right away, and new sign-ups keep accruing.',
+        '• Payment-system and bank fees, and exchange-rate differences, are on the recipient’s side.',
+      ] },
+      { h: '5. Ending the partnership', p: [
+        'You can end the partnership at any time with the “End partnership” button in the “Partner” tab.',
+        '• If your balance is {minPayout} or more, you can request “withdraw and end”. The partnership ends once we mark the payout as paid. From the moment you submit such a request, new sign-ups and subscriptions are not credited — those amounts are forfeited.',
+        '• If your balance is below {minPayout}, the partnership ends immediately and the accumulated amount is not paid out because it does not reach the minimum.',
+        'We may end the partnership if these terms or the Terms of Use are violated.',
+      ] },
+      { h: '6. What is not allowed', p: [
+        '• Gaming the system: fake or other people’s emails, your own accounts, automated sign-ups, paid “incentivised” sign-ups.',
+        '• Spam or messages to people who did not ask for them; false promises about RPMaker; pretending to be the team.',
+        '• Using the RPMaker brand as if you were its official representative.',
+        'For violations we may cancel earnings, refuse payout and end the partnership.',
+      ] },
+      { h: '7. Refunds', p: ['If an invited person’s subscription is refunded under the Refund Policy, the reward for it is cancelled. If it has already been paid out, the amount is deducted from future earnings.'] },
+      { h: '8. Taxes', p: ['You are responsible for taxes on your own income. RPMaker is not a tax agent.'] },
+      { h: '9. Changes and contact', p: [
+        'We may change the program terms; we will announce material changes in the app.',
+        'Questions about the program — Telegram @{telegram} or {email}.',
+      ] },
+    ],
+  },
 };

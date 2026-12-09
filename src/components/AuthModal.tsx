@@ -4,7 +4,8 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, MailCheck } from 'lucide-rea
 import { Modal } from './Modal';
 import { authApi, AuthError, NICK_MAX, NICK_MIN, PASSWORD_MIN, useAuth } from '../lib/auth';
 import { toast } from './Toast';
-import { cleanRef, getRef } from '../lib/referral';
+import { cleanRef, clearRef, getRef } from '../lib/referral';
+import { partnerApi } from '../lib/partner';
 import { LegalLink } from './Legal';
 import { useT } from '../i18n';
 import './AuthModal.css';
@@ -24,6 +25,9 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   const [terms, setTerms] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [ref, setRef] = useState(getRef);
+  /** пришёл по партнёрской ссылке — код менять нельзя */
+  const [refLocked, setRefLocked] = useState(() => !!getRef());
+  const [refStale, setRefStale] = useState(false);
   const [err, setErr] = useState<{ field: string; code: string; wait: number } | null>(null);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const setUser = useAuth((s) => s.setUser);
@@ -41,6 +45,20 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
     setMode(initial); setErr(null); setPassword(''); setPendingEmail(null);
     setResetMode(false); setResetEmail(''); setResetCode(''); setResetPw1(''); setResetPw2(''); setResetErr('');
   }, [open, initial]);
+
+  // код из ссылки закрепляем; если ссылка устарела (партнёра уже нет) — снимаем запрет и подсказываем
+  useEffect(() => {
+    if (!open) return;
+    const r = getRef();
+    setRef(r); setRefLocked(!!r); setRefStale(false);
+    if (!r) return;
+    let alive = true;
+    partnerApi.codeExists(r).then((ok) => {
+      if (!alive || ok) return;
+      clearRef(); setRef(''); setRefLocked(false); setRefStale(true);
+    }).catch(() => { /* нет сети — проверит сервер при отправке */ });
+    return () => { alive = false; };
+  }, [open]);
 
   async function submitReset(e: FormEvent) {
     e.preventDefault();
@@ -66,6 +84,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
         return;
       }
       const u = await authApi.register(name, email, password, { terms, marketing, ref });
+      clearRef(); // код из ссылки отработал — не тянем его в следующую регистрацию на этом устройстве
       if (u === 'pendingConfirmation') { setPendingEmail(email); return; }
       setUser(u);
       onDone();
@@ -177,8 +196,11 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
         {mode === 'register' && (
           <label className="field">
             <span>{t('auth.refCode')} <i className="faint">{t('estart.optional')}</i></span>
-            <input className="input" value={ref} onChange={(e) => setRef(cleanRef(e.target.value))}
+            <input className="input" value={ref} readOnly={refLocked} aria-readonly={refLocked} aria-invalid={!!fieldErr('ref')}
+              onChange={(e) => setRef(cleanRef(e.target.value))}
               maxLength={32} placeholder={t('auth.refCodePh')} autoCapitalize="none" spellCheck={false} />
+            {fieldErr('ref') ? <span className="err">{fieldErr('ref')}</span>
+              : <span className="hint">{refLocked ? t('auth.refLocked') : refStale ? t('auth.refStale') : t('auth.refHint')}</span>}
           </label>
         )}
         {mode === 'register' && (

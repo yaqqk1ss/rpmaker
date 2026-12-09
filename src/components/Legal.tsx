@@ -6,6 +6,7 @@ import { Modal } from './Modal';
 import { toast } from './Toast';
 import { LEGAL_DOCS, LEGAL_VERSION, LegalDoc, SUPPORT } from '../lib/legal';
 import { DAILY_LIMIT, needsTerms, PRO_PRICE, RESET_PRICE, useAuth } from '../lib/auth';
+import { eur, PAYOUT_MIN_CENTS } from '../lib/partner';
 import { legalRu } from '../legal/ru';
 import { legalUk } from '../legal/uk';
 import { legalEn } from '../legal/en';
@@ -19,6 +20,7 @@ function fill(s: string) {
   return s
     .replaceAll('{telegram}', SUPPORT.telegram).replaceAll('{email}', SUPPORT.email)
     .replaceAll('{pro}', PRO_PRICE).replaceAll('{reset}', RESET_PRICE)
+    .replaceAll('{minPayout}', eur(PAYOUT_MIN_CENTS))
     .replaceAll('{free}', String(DAILY_LIMIT.free)).replaceAll('{proLimit}', String(DAILY_LIMIT.pro));
 }
 

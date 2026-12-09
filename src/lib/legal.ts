@@ -15,5 +15,5 @@ export const SUPPORT = {
  */
 export const ADMIN_EMAILS = ['yarmolenkomax10@gmail.com'];
 
-export type LegalDoc = 'terms' | 'privacy' | 'refund' | 'cookies' | 'rules';
-export const LEGAL_DOCS: LegalDoc[] = ['terms', 'privacy', 'refund', 'cookies', 'rules'];
+export type LegalDoc = 'terms' | 'privacy' | 'refund' | 'cookies' | 'rules' | 'partner';
+export const LEGAL_DOCS: LegalDoc[] = ['terms', 'privacy', 'refund', 'cookies', 'rules', 'partner'];

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { ADMIN_EMAILS, LEGAL_VERSION } from './legal';
 import { supabase } from './supabaseClient';
 import { cleanRef } from './referral';
+import { partnerApi } from './partner';
 
 /*
  * Аккаунты — через Supabase Auth (email/password) + таблицу public.profiles.
@@ -120,10 +121,10 @@ export function canonRecoveryCode(input: string): string {
 }
 
 export type AuthErrorCode =
-  | NickError | PasswordError | 'email' | 'exists' | 'credentials' | 'tooMany' | 'banned' | 'terms' | 'forbidden' | 'generic' | 'resetCode';
+  | NickError | PasswordError | 'email' | 'exists' | 'credentials' | 'tooMany' | 'banned' | 'terms' | 'forbidden' | 'generic' | 'resetCode' | 'refInvalid';
 /** Ошибка с кодом — текст подставляет интерфейс на нужном языке (auth.errors.<code>) */
 export class AuthError extends Error {
-  constructor(public field: 'email' | 'password' | 'name' | 'form', public code: AuthErrorCode, public wait = 0) { super(code); }
+  constructor(public field: 'email' | 'password' | 'name' | 'form' | 'ref', public code: AuthErrorCode, public wait = 0) { super(code); }
 }
 
 function toUser(row: ProfileRow): User {
@@ -176,6 +177,13 @@ export const authApi = {
     const pwErr = checkPassword(password);
     if (pwErr) throw new AuthError('password', pwErr);
     if (!opts.terms) throw new AuthError('form', 'terms');
+    // код приглашения — только действующего партнёра (сервер ещё раз отбросит чужой код в handle_new_user)
+    const ref = cleanRef(opts.ref);
+    if (ref) {
+      let exists = false;
+      try { exists = await partnerApi.codeExists(ref); } catch { throw new AuthError('form', 'generic'); }
+      if (!exists) throw new AuthError('ref', 'refInvalid');
+    }
 
     // Согласия кладём прямо в metadata регистрации — handle_new_user() на сервере пишет их
     // в profiles вместе со строкой сразу при создании, без отдельного authenticated UPDATE
@@ -190,7 +198,7 @@ export const authApi = {
           consent_terms_version: LEGAL_VERSION,
           consent_marketing: opts.marketing,
           consent_marketing_at: opts.marketing ? now : null,
-          ref: cleanRef(opts.ref) || undefined,
+          ref: ref || undefined,
         },
       },
     });

@@ -11,7 +11,8 @@ import { authApi, isAdmin, useAuth, User } from '../lib/auth';
 import { galleryApi, GalleryPack } from '../lib/gallery';
 import { followApi } from '../lib/social';
 import { cleanRef, refLink } from '../lib/referral';
-import { eur, partnerApi, Payout } from '../lib/partner';
+import { copyText } from '../lib/clipboard';
+import { eur, eurToCents, partnerApi, Payout } from '../lib/partner';
 import { useT } from '../i18n';
 import './Profile.css';
 import './AdminPanel.css';
@@ -38,6 +39,9 @@ export function AdminPanel() {
   const [pickQ, setPickQ] = useState('');
   const [pickCode, setPickCode] = useState('');
   const [revoke, setRevoke] = useState<User | null>(null);
+  const [rates, setRates] = useState<{ signupCents: number; proCents: number } | null>(null);
+  const [signupIn, setSignupIn] = useState<string | null>(null);
+  const [proIn, setProIn] = useState<string | null>(null);
 
   const reloadUsers = useCallback(() => authApi.admin.list().then(setUsers).catch(() => navigate('/profile')), [navigate]);
   const reloadGallery = useCallback(() => Promise.all([
@@ -49,6 +53,11 @@ export function AdminPanel() {
   const reloadPartners = useCallback(() => Promise.all([
     partnerApi.admin.stats().then(setPStats).catch(() => setPStats([])),
     partnerApi.admin.payouts().then(setPayouts).catch(() => setPayouts([])),
+    partnerApi.admin.rates().then((r) => {
+      setRates(r);
+      setSignupIn((cur) => cur ?? (r.signupCents / 100).toString());
+      setProIn((cur) => cur ?? (r.proCents / 100).toString());
+    }).catch(() => setRates(null)),
   ]), []);
   const reloadAll = useCallback(() => Promise.all([reloadUsers(), reloadGallery(), reloadShots(), reloadPartners()]), [reloadUsers, reloadGallery, reloadShots, reloadPartners]);
   useEffect(() => { reloadAll(); }, [reloadAll]);
@@ -100,6 +109,10 @@ export function AdminPanel() {
       toast(t('account.deleted'));
     } catch { toast(t('admin.forbidden'), 'err'); }
   }
+  async function copyLink(code: string) {
+    const ok = await copyText(refLink(code));
+    toast(t(ok ? 'admin.refCopied' : 'partner.copyFail'), ok ? 'ok' : 'err');
+  }
   async function addPartner() {
     if (!pick) return;
     try {
@@ -119,6 +132,19 @@ export function AdminPanel() {
       setRevoke(null);
       await Promise.all([reloadUsers(), reloadPartners()]);
     } catch { toast(t('admin.partnerFail'), 'err'); }
+  }
+  const newSignup = eurToCents(signupIn ?? '');
+  const newPro = eurToCents(proIn ?? '');
+  const ratesDirty = !!rates && newSignup !== null && newPro !== null && (newSignup !== rates.signupCents || newPro !== rates.proCents);
+  async function saveRates() {
+    if (newSignup === null || newPro === null) return;
+    try {
+      await partnerApi.admin.setRates(newSignup, newPro);
+      toast(t('admin.ratesSaved'));
+      await reloadPartners();
+    } catch (ex) {
+      toast(t((ex as Error).message === 'bad_rate' ? 'admin.ratesBad' : 'admin.partnerFail'), 'err');
+    }
   }
   async function markPaid(id: string) {
     try { await partnerApi.admin.markPaid(id); toast(t('admin.payoutMarked')); await reloadPartners(); }
@@ -192,6 +218,27 @@ export function AdminPanel() {
           <>
             <p className="muted">{t('admin.refHint')}</p>
 
+            {/* ---- цены ---- */}
+            {rates && (
+              <div className="admin-table panel notch admin-partner-add">
+                <h3 className="h-pixel">{t('admin.ratesTitle')}</h3>
+                <p className="muted" style={{ marginTop: 0 }}>{t('admin.ratesHint')}</p>
+                <div className="admin-partner-form">
+                  <label className="field">
+                    <span>{t('admin.rateSignup')}</span>
+                    <input className="input" inputMode="decimal" value={signupIn ?? ''} aria-invalid={newSignup === null}
+                      onChange={(e) => setSignupIn(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>{t('admin.ratePro')}</span>
+                    <input className="input" inputMode="decimal" value={proIn ?? ''} aria-invalid={newPro === null}
+                      onChange={(e) => setProIn(e.target.value)} />
+                  </label>
+                  <button className="btn btn-primary" disabled={!ratesDirty} onClick={saveRates}><Check /> {t('admin.ratesSave')}</button>
+                </div>
+              </div>
+            )}
+
             {/* ---- добавить партнёра ---- */}
             <div className="admin-table panel notch admin-partner-add">
               <h3 className="h-pixel">{t('admin.addPartnerTitle')}</h3>
@@ -235,7 +282,7 @@ export function AdminPanel() {
                       <span>≈ {eur(s?.earnedCents ?? 0)}{pending > 0 && <><br /><span className="chip chip-gold">{t('admin.payoutPending')}: {eur(pending)}</span></>}</span>
                       <span className="admin-actions">
                         <Link className="btn btn-ghost btn-sm" to={`/u/${u.id}`}><ExternalLink /> {t('admin.openProfile')}</Link>
-                        <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(u.partnerCode ?? '')); toast(t('admin.refCopied')); }}><Copy /></button>
+                        <button className="btn btn-ghost btn-sm" aria-label={t('admin.refLink')} onClick={() => copyLink(u.partnerCode ?? '')}><Copy /></button>
                         <button className="btn btn-ghost btn-sm danger-hover" onClick={() => setRevoke(u)}><Ban /> {t('admin.revokePartner')}</button>
                       </span>
                     </div>
@@ -252,6 +299,7 @@ export function AdminPanel() {
                   <div className="admin-row admin-row-pack" key={p.id}>
                     <span>
                       <b>{eur(p.amountCents)}</b> · <Link className="inline-link" to={`/u/${p.userId}`}>{nameOf(p.userId)}</Link>
+                      {p.closesPartnership && <> <span className="chip chip-gold">{t('admin.closesPartnership')}</span></>}
                       <br /><span className="faint">{p.contact} · {new Date(p.createdAt).toLocaleDateString(t.locale)}</span>
                     </span>
                     <span className="admin-actions">
@@ -277,7 +325,7 @@ export function AdminPanel() {
                     <span>{r.confirmed}<span className="faint"> / {r.total}</span></span>
                     <span>{r.pro}</span>
                     <span className="admin-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(refLink(r.code)); toast(t('admin.refCopied')); }}>
+                      <button className="btn btn-ghost btn-sm" onClick={() => copyLink(r.code)}>
                         <Copy /> {t('admin.refLink')}
                       </button>
                     </span>
