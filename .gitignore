@@ -5,7 +5,6 @@ vanilla/*
 !vanilla/README.md
 .env
 .env.*
-!.env.example
 *.log
 .claude/scheduled_tasks.lock
 supabase/.temp
