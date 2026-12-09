@@ -21,6 +21,16 @@ type Tab = 'users' | 'gallery' | 'shots' | 'refs';
 type PendingShot = { pack: GalleryPack; shot: NonNullable<GalleryPack['screenshots']>[number] };
 
 /** Админ-панель: пользователи (бан, Pro) и модерация галереи */
+const REVOKED_KEY = 'rpm.admin.revokedCodes';
+/** Коды бывших партнёров: сервер при снятии обнуляет partner_code, а статистика по ним остаётся, поэтому прячем из списка «других» кодов */
+function readRevoked(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(REVOKED_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+}
+function rememberRevoked(code: string) {
+  const set = readRevoked(); set.add(code);
+  try { localStorage.setItem(REVOKED_KEY, JSON.stringify([...set])); } catch { /* ignore */ }
+}
+
 export function AdminPanel() {
   const t = useT();
   const navigate = useNavigate();
@@ -39,6 +49,7 @@ export function AdminPanel() {
   const [pickQ, setPickQ] = useState('');
   const [pickCode, setPickCode] = useState('');
   const [revoke, setRevoke] = useState<User | null>(null);
+  const [revokedRev, setRevokedRev] = useState(0);
   const [rates, setRates] = useState<{ signupCents: number; proCents: number } | null>(null);
   const [signupIn, setSignupIn] = useState<string | null>(null);
   const [proIn, setProIn] = useState<string | null>(null);
@@ -73,8 +84,9 @@ export function AdminPanel() {
   const statOf = useCallback((code?: string) => pStats.find((s) => s.code === code), [pStats]);
   const otherRefs = useMemo(() => {
     const own = new Set(partners.map((u) => u.partnerCode));
-    return pStats.filter((s) => !own.has(s.code)).sort((a, b) => b.total - a.total);
-  }, [pStats, partners]);
+    const gone = readRevoked();
+    return pStats.filter((s) => !own.has(s.code) && !gone.has(s.code)).sort((a, b) => b.total - a.total);
+  }, [pStats, partners, revokedRev]);
   const pendingOf = useCallback((userId: string) => payouts.filter((p) => p.userId === userId && p.status === 'pending').reduce((n, p) => n + p.amountCents, 0), [payouts]);
   const candidates = useMemo(() => {
     const needle = pickQ.trim().toLowerCase();
@@ -128,6 +140,8 @@ export function AdminPanel() {
   async function revokePartner(u: User) {
     try {
       await partnerApi.admin.setPartner(u.id, null);
+      // код снятого партнёра не должен всплывать в «Решта реф-кодів»
+      if (u.partnerCode) { rememberRevoked(u.partnerCode); setRevokedRev((n) => n + 1); }
       toast(t('admin.partnerRevoked'), 'info');
       setRevoke(null);
       await Promise.all([reloadUsers(), reloadPartners()]);
