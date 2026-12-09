@@ -131,11 +131,13 @@ export function PartnerPanel() {
         <li className="panel notch"><b className="h-pixel">{stats?.signups ?? '—'}</b><span>{t('partner.statSignups')}</span></li>
         <li className="panel notch"><b className="h-pixel">{stats?.pro ?? '—'}</b><span>{t('partner.statPro')}</span></li>
         <li className="panel notch"><b className="h-pixel">{stats ? `≈ ${eur(stats.earnedCents)}` : '—'}</b><span>{t('partner.statEarned')}</span></li>
+        <li className="panel notch"><b className="h-pixel">{stats ? eur(stats.paidCents) : '—'}</b><span>{t('partner.statPaid')}</span></li>
         <li className="panel notch"><b className="h-pixel">{stats ? `≈ ${eur(stats.availableCents)}` : '—'}</b><span>{t('partner.statAvailable')}</span></li>
       </ul>
       {stats && <p className="faint partner-rates">{t('partner.rates', { signup: eur(stats.signupRateCents), pro: eur(stats.proRateCents) })}</p>}
 
       <div className="panel notch partner-card">
+        {!!stats?.requestedCents && <span className="chip chip-gold" style={{ justifySelf: 'start' }}>{t('partner.inQueue', { amount: eur(stats.requestedCents) })}</span>}
         <div className="partner-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
         <div className="partner-withdraw">
           <span className="muted">{canWithdraw ? t('partner.canWithdraw') : closing ? t('partner.closingShort') : t('partner.minHint', { min: eur(PAYOUT_MIN_CENTS), left: eur(left) })}</span>

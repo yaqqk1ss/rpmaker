@@ -138,7 +138,7 @@ export const en: typeof ru = {
     intro: 'Share your link — you earn a reward for everyone who signs up through it and confirms their email.',
     linkLabel: 'Your partner link', copy: 'Copy', copied: 'Link copied',
     confirmedOnly: 'Only sign-ups with a confirmed email count.',
-    statSignups: 'Signed up', statPro: 'Subscribed', statEarned: 'Estimated total payout', statAvailable: 'Available to withdraw',
+    statSignups: 'Signed up', statPro: 'Subscribed', statEarned: 'Earned all time', statPaid: 'Already paid out', statAvailable: 'Current payout (can withdraw)', inQueue: 'Queued for payout: {amount}',
     rates: 'Rates: {signup} per confirmed sign-up and {pro} for each person who gets Pro. Amounts are estimates; a rate change applies only to future sign-ups.',
     minHint: 'Withdrawal opens at {min}. {left} still to go.', canWithdraw: 'You can request the whole available amount.',
     withdraw: 'Withdraw funds',
@@ -283,11 +283,10 @@ export const en: typeof ru = {
   cookies: {
     title: 'We use data files',
     text: 'To make the app work and remember your choices, it stores a small amount of data on this computer.',
-    more: 'Learn more', settings: 'Settings', necessary: 'Necessary only', all: 'Accept all',
+    more: 'Learn more', ok: 'Got it',
     settingsTitle: 'Cookie settings',
     necessaryName: 'Necessary', necessaryHint: 'Sign-in, packs, the daily limit, protection against password guessing. Can’t be turned off.',
-    analyticsName: 'Analytics', analyticsHint: 'Anonymous usage statistics — not used right now.',
-    adsNone: 'There are no advertising cookies, and none are planned.', save: 'Save', saved: 'Cookie settings saved',
+    adsNone: 'There are no analytics or advertising cookies.', saved: 'Cookie settings saved',
   },
   gate: {
     title: 'Documents updated',

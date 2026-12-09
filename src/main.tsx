@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom';
 import { App } from './App';
 import { captureRef } from './lib/referral';
 import './styles/global.css';
+import './styles/mobile.css'; // последним — перекрывает стили компонентов на узких экранах
 
 captureRef(); // ?ref=код партнёра из ссылки — запоминаем до регистрации
 

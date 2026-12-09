@@ -117,9 +117,8 @@ export const legalEn: LegalSet = {
         '• packs, the daily limit counter, protection against password guessing;',
         '• cache of original Minecraft textures.',
       ] },
-      { h: '2. Analytics', p: ['Not used right now. If we add anonymous statistics (for example, which features are popular), they will only run after you agree in the banner.'] },
-      { h: '3. Advertising', p: ['There are no advertising or tracking cookies, and none are planned.'] },
-      { h: '4. Managing your choice', p: ['You can change your choice at any time via “Cookie settings” at the bottom of the page. To delete all data, use Delete account in your profile or uninstall the app together with its data.'] },
+      { h: '2. Analytics and advertising', p: ['There are no analytics, advertising or tracking cookies. If we ever add anonymous statistics, they will only run after you agree in the banner.'] },
+      { h: '3. Managing', p: ['This list is always available via “Cookie settings” at the bottom of the page. To delete all data, use Delete account in your profile or uninstall the app together with its data.'] },
     ],
   },
 

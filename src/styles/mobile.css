@@ -1,0 +1,110 @@
+/* Телефон и узкие окна. Подключается последним, поэтому перекрывает остальные стили. */
+
+@media (max-width: 900px) {
+  /* Сетки не должны растягиваться по содержимому — иначе страница шире экрана */
+  .hero > *, .profile-card > *, .gal-view-head > *, .land-nav > * { min-width: 0; }
+}
+
+@media (max-width: 720px) {
+  :root { --titlebar-h: 0px; }
+  .titlebar { display: none; }
+  body { overflow-x: clip; }
+
+  /* ---------- Лендинг: куб поменьше, чтобы заголовок был виден сразу ---------- */
+  .hero-art { transform: scale(0.6); margin: -70px 0 -50px; }
+
+  /* ---------- Окна ---------- */
+  .modal-root { padding: 10px; grid-template-columns: minmax(0, 1fr); }
+  .modal { width: 100% !important; padding: 18px; max-height: calc(100dvh - 20px); }
+  .modal-head h2 { font-size: 20px; }
+  .modal-head { margin-bottom: 14px; }
+
+  /* ---------- Верхняя панель ---------- */
+  .app-header { gap: 4px 10px; padding: 8px 12px 0; height: auto; flex-wrap: wrap; }
+  .app-header nav { order: 3; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
+  .app-header nav a { padding: 8px 10px; font-size: 14px; }
+  .app-header nav a.active::after { left: 10px; right: 10px; }
+  .app-header-right { gap: 6px; flex: none; }
+  .app-header-right .chip, .app-header-user > span:not(:first-child) { display: none; }
+
+  /* ---------- Профиль ---------- */
+  .profile-wrap { padding: 16px 14px 48px; }
+  .profile-card { grid-template-columns: 1fr; grid-template-areas: 'ava' 'id' 'stats' 'up'; padding: 18px; gap: 16px; }
+  .profile-id h1 { font-size: 24px; flex-wrap: wrap; word-break: break-word; }
+  .profile-id p { word-break: break-word; }
+  .profile-plan { flex-wrap: wrap; gap: 8px; }
+  .profile-stats { display: grid; grid-template-columns: 1fr 1fr; }
+  .profile-stats li { min-width: 0; padding: 12px; }
+  .profile-stats li:last-child { grid-column: 1 / -1; }
+  .profile-upsell { flex-direction: column; align-items: stretch; text-align: center; }
+  .admin-tabs { flex-wrap: wrap; }
+  .packs-head { margin: 28px 0 12px; gap: 10px; flex-wrap: wrap; }
+  .packs-head h2 { font-size: 22px; }
+  .packs-search { min-width: 0; flex: 1 1 100%; }
+  .packs-toolbar .select { flex: 1 1 140px; min-width: 0; }
+  .packs-grid { grid-template-columns: 1fr; }
+
+  /* ---------- Партнёрка / настройки аккаунта ---------- */
+  .partner-head { flex-direction: column; align-items: stretch; }
+  .partner-link { flex-direction: column; align-items: stretch; }
+  .partner-stats { grid-template-columns: 1fr 1fr; }
+  .partner-withdraw { flex-direction: column; align-items: stretch; }
+  .partner-btns .btn { flex: 1; }
+  .partner-row { flex-wrap: wrap; }
+  .partner-modal-foot { flex-direction: column-reverse; }
+  .partner-modal-foot .btn { width: 100%; }
+  .account-row { flex-direction: column; align-items: stretch; gap: 10px; }
+
+  /* ---------- Галерея ---------- */
+  .gal-hero { gap: 14px; }
+  .gal-hero h1 { font-size: 24px; }
+  .gal-ico { width: 48px; height: 48px; }
+  .gal-view-head { flex-direction: column; }
+  .gal-view-head .pack-thumb { width: 100%; }
+  .gal-view-foot { flex-wrap: wrap; }
+
+  /* ---------- Админка: строки таблиц в столбик ---------- */
+  .admin-head { display: none; }
+  .admin-row, .admin-row-partner { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .admin-row > span:nth-child(n) { text-align: left; }
+  .admin-actions { justify-content: flex-start; }
+  .admin-partner-form { grid-template-columns: 1fr; }
+  .admin-search { max-width: none; }
+
+  /* ---------- Редактор: всё в один столбец, прокручивается страницей ---------- */
+  .editor { position: relative; inset: auto; min-height: 100dvh; }
+  .ed-top { flex-wrap: wrap; height: auto; min-height: 54px; gap: 8px 10px; padding: 8px 12px; position: sticky; top: 0; z-index: 20; }
+  .ed-title { order: 3; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+  .ed-title b { max-width: 55vw; }
+  .ed-top-actions { margin-left: auto; }
+  .ed-body { display: flex; flex-direction: column; flex: none; }
+
+  .ed-left { order: 1; max-height: 260px; box-shadow: inset 0 -2px 0 var(--line); }
+  .ed-center { order: 2; min-height: 0; }
+  .ed-right { order: 3; box-shadow: inset 0 2px 0 var(--line); }
+  .ed-right-body { overflow: visible; }
+
+  /* Инструменты — горизонтальной полосой над холстом */
+  .ed-tools { position: static; translate: none; flex-direction: row; flex-wrap: wrap; justify-content: center; margin: 8px; z-index: 1; }
+  .ed-tool { width: 40px; height: 40px; }
+  .ed-tip { display: none; }
+  .ed-options { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .ed-options .grow { display: none; }
+  .canvas-wrap { flex: none; min-height: 300px; height: 56vh; padding: 36px 14px 24px; }
+  .ed-bottom { height: auto; flex-wrap: wrap; padding: 8px 12px; }
+  .ed-path { flex: 1 1 100%; }
+  .ed-empty { padding: 20px 14px; }
+  .ed-quick { grid-template-columns: 1fr; }
+
+  .addtex { grid-template-columns: 1fr; height: min(70vh, 560px); }
+  .addtex-cats { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .addtex-cats button { flex: none; white-space: nowrap; gap: 8px; }
+  .addtex-foot { flex-wrap: wrap; }
+  .swatches { grid-template-columns: repeat(8, 1fr); }
+  .shots-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* ---------- Кука-баннер не должен закрывать пол-экрана ---------- */
+  .cookie-banner { left: 10px; right: 10px; bottom: 10px; translate: none; width: auto; padding: 12px; gap: 10px; flex-wrap: wrap; }
+  .cookie-actions { width: 100%; }
+  .cookie-actions .btn { width: 100%; }
+}

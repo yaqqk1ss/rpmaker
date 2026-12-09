@@ -1,10 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, Mail, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { toast } from './Toast';
 import { LegalLink, SupportLinks } from './Legal';
 import { authApi, AuthError, isAdmin, PASSWORD_MAX, useAuth } from '../lib/auth';
+import { copyText } from '../lib/clipboard';
 import { LEGAL_VERSION } from '../lib/legal';
 import { galleryApi } from '../lib/gallery';
 import { usePacks } from '../lib/packs';
@@ -15,7 +16,6 @@ import './AccountSettings.css';
 export function AccountSettings() {
   const t = useT();
   const user = useAuth((s) => s.user)!;
-  const consent = useAuth((s) => s.consent);
   const navigate = useNavigate();
   const [confirmDel, setConfirmDel] = useState(false);
   const [password, setPassword] = useState('');
@@ -30,11 +30,6 @@ export function AccountSettings() {
   const [recBusy, setRecBusy] = useState(false);
   const [recCodes, setRecCodes] = useState<string[] | null>(null);
   const [recCopied, setRecCopied] = useState(false);
-
-  async function toggleMarketing(v: boolean) {
-    await consent({ marketing: v });
-    toast(v ? t('account.marketingOn') : t('account.marketingOff'));
-  }
 
   function closeRecovery() {
     setRecOpen(false); setRecPassword(''); setRecErr(''); setRecCodes(null); setRecCopied(false);
@@ -54,12 +49,12 @@ export function AccountSettings() {
     } finally { setRecBusy(false); }
   }
 
-  function copyCodes() {
+  async function copyCodes() {
     if (!recCodes) return;
-    navigator.clipboard.writeText(recCodes.join('\n')).then(() => {
+    if (await copyText(recCodes.join('\n'))) {
       setRecCopied(true);
       toast(t('account.recoveryCopied'));
-    });
+    } else toast(t('partner.copyFail'), 'err');
   }
 
   async function del(e: FormEvent) {
@@ -85,22 +80,11 @@ export function AccountSettings() {
 
       <div className="account-row">
         <div>
-          <b><Mail className="inline-ico" /> {t('account.marketing')}</b>
-          <p className="faint">{t('account.marketingHint')}</p>
-        </div>
-        <label className="switch-label">
-          <input type="checkbox" checked={user.consent.marketing} onChange={(e) => toggleMarketing(e.target.checked)} aria-label={t('account.marketing')} />
-          <span className="switch" aria-hidden><i /></span>
-        </label>
-      </div>
-
-      <div className="account-row">
-        <div>
           <b><ShieldCheck className="inline-ico" /> {t('account.legal')}</b>
           <p className="faint">{t('account.legalHint', { date: new Date(LEGAL_VERSION).toLocaleDateString(t.locale) })}</p>
         </div>
         <nav className="account-doc-links">
-          <LegalLink doc="terms" /> <LegalLink doc="privacy" /> <LegalLink doc="refund" /> <LegalLink doc="cookies" />
+          <LegalLink doc="terms" /> <LegalLink doc="privacy" /> <LegalLink doc="refund" /> <LegalLink doc="cookies" /> <LegalLink doc="rules" />
         </nav>
       </div>
 

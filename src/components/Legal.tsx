@@ -28,7 +28,7 @@ function fill(s: string) {
    Согласие на cookie (локальное хранилище). Необходимые — всегда.
    ============================================================ */
 const COOKIE_KEY = 'rpm.cookies';
-export interface CookieConsent { analytics: boolean; at: number; version: string }
+export interface CookieConsent { at: number; version: string }
 function readCookies(): CookieConsent | null {
   try {
     const c = JSON.parse(localStorage.getItem(COOKIE_KEY) || 'null');
@@ -43,7 +43,7 @@ interface LegalState {
   open(doc: LegalDoc): void;
   openCookies(): void;
   close(): void;
-  setCookies(analytics: boolean): void;
+  setCookies(): void;
 }
 export const useLegal = create<LegalState>((set) => ({
   doc: null,
@@ -52,8 +52,8 @@ export const useLegal = create<LegalState>((set) => ({
   open: (doc) => set({ doc }),
   openCookies: () => set({ cookiesOpen: true }),
   close: () => set({ doc: null, cookiesOpen: false }),
-  setCookies(analytics) {
-    const c = { analytics, at: Date.now(), version: LEGAL_VERSION };
+  setCookies() {
+    const c = { at: Date.now(), version: LEGAL_VERSION };
     localStorage.setItem(COOKIE_KEY, JSON.stringify(c));
     set({ cookies: c, cookiesOpen: false });
   },
@@ -133,8 +133,7 @@ export function CookieBanner() {
   const t = useT();
   const cookies = useLegal((s) => s.cookies);
   const open = useLegal((s) => s.cookiesOpen);
-  const [analytics, setAnalytics] = useState(cookies?.analytics ?? false);
-  const save = (a: boolean) => { useLegal.getState().setCookies(a); toast(t('cookies.saved')); };
+  const save = () => { useLegal.getState().setCookies(); toast(t('cookies.saved')); };
 
   return (
     <>
@@ -148,9 +147,7 @@ export function CookieBanner() {
               <p>{t('cookies.text')} <LegalLink doc="cookies">{t('cookies.more')}</LegalLink></p>
             </div>
             <div className="cookie-actions">
-              <button className="btn btn-ghost btn-sm" onClick={() => useLegal.getState().openCookies()}>{t('cookies.settings')}</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => save(false)}>{t('cookies.necessary')}</button>
-              <button className="btn btn-primary btn-sm" onClick={() => save(true)}>{t('cookies.all')}</button>
+              <button className="btn btn-primary btn-sm" onClick={save}>{t('cookies.ok')}</button>
             </div>
           </motion.div>
         )}
@@ -162,14 +159,9 @@ export function CookieBanner() {
             <span><b>{t('cookies.necessaryName')}</b><i>{t('cookies.necessaryHint')}</i></span>
             <input type="checkbox" checked disabled aria-label={t('cookies.necessaryName')} />
           </label>
-          <label className="cookie-opt">
-            <span><b>{t('cookies.analyticsName')}</b><i>{t('cookies.analyticsHint')}</i></span>
-            <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} aria-label={t('cookies.analyticsName')} />
-          </label>
           <p className="faint">{t('cookies.adsNone')} <LegalLink doc="cookies">{t('cookies.more')}</LegalLink></p>
           <div className="cookie-settings-foot">
-            <button className="btn btn-ghost" onClick={() => save(false)}>{t('cookies.necessary')}</button>
-            <button className="btn btn-primary" onClick={() => save(analytics)}>{t('cookies.save')}</button>
+            <button className="btn btn-primary" onClick={save}>{t('cookies.ok')}</button>
           </div>
         </div>
       </Modal>
