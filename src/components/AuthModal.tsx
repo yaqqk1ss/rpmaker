@@ -23,7 +23,6 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [terms, setTerms] = useState(false);
-  const [marketing, setMarketing] = useState(false);
   const [ref, setRef] = useState(getRef);
   /** пришёл по партнёрской ссылке — код менять нельзя */
   const [refLocked, setRefLocked] = useState(() => !!getRef());
@@ -83,7 +82,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
         onDone();
         return;
       }
-      const u = await authApi.register(name, email, password, { terms, marketing, ref });
+      const u = await authApi.register(name, email, password, { terms, marketing: false, ref });
       clearRef(); // код из ссылки отработал — не тянем его в следующую регистрацию на этом устройстве
       if (u === 'pendingConfirmation') { setPendingEmail(email); return; }
       setUser(u);
@@ -210,10 +209,6 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
               <span>
                 {t('consent.termsA')} <LegalLink doc="terms" /> {t('consent.and')} <LegalLink doc="privacy" />{t('consent.termsB')}
               </span>
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
-              <span>{t('consent.marketing')}</span>
             </label>
           </div>
         )}
