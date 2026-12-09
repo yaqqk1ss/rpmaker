@@ -10,7 +10,7 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // Собранный интерфейс грузится с настоящего https-домена (не file://) — он нужен Paddle для
 // domain approval (оплата в Live требует проверенный сайт, см. чат) и заодно это та же страница
 // с ценами, что видит Paddle при проверке. ПОМЕНЯЙ на свой домен после деплоя на Vercel.
-const PROD_URL = 'https://rpmaker-woad.vercel.app';
+const PROD_URL = 'https://rpmaker.xyz';
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const TEX_PREFIX = 'assets/minecraft/textures/';
 const SOUND_PREFIX = 'assets/minecraft/sounds/';

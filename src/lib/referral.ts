@@ -6,7 +6,7 @@
  */
 
 const KEY = 'rpm.ref';
-const SITE_URL = 'https://rpmaker-woad.vercel.app';
+const SITE_URL = 'https://rpmaker.xyz';
 
 /** Ссылка для партнёра: сайт + ?ref=код */
 export const refLink = (code: string) => `${SITE_URL}/?ref=${encodeURIComponent(code)}`;

@@ -9,3 +9,5 @@ vanilla/*
 *.log
 .claude/scheduled_tasks.lock
 supabase/.temp
+
+.claude/
