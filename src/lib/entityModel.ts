@@ -8,37 +8,92 @@ import { Quad, shadeOf, Vec3 } from './blockModel';
  */
 const CDN = 'https://cdn.jsdelivr.net/gh/Mojang/bedrock-samples@main/resource_pack/models/entity/';
 
-/** Какие геометрии есть в образцах (имя файла без .geo.json) */
-const AVAILABLE = new Set((
-  'allay armadillo axolotl bat bee blaze bogged breeze camel cat chicken cod cow creaking creeper dolphin drowned ender_dragon ' +
-  'enderman endermite evoker fox frog ghast glow_squid goat guardian hoglin husk iron_golem llama magma_cube mooshroom ocelot ' +
-  'panda parrot phantom pig piglin pillager polar_bear pufferfish rabbit ravager salmon sheep shulker silverfish skeleton slime ' +
-  'sniffer snow_golem spider squid stray strider tadpole tropical_fish turtle vex villager vindicator warden witch wither_boss ' +
-  'wither_skeleton wolf zombie zombie_pigman zombie_villager horse_v3 minecart copper_golem'
-).split(' '));
+/** Файлы геометрий в образцах Mojang (имя без .geo.json). У мобов несколько версий раскладки: v1.0, v2, cold, baby… */
+const FILES = (
+  'allay armadillo axolotl baby_armadillo baby_axolotl baby_camel baby_chicken baby_cow baby_dolphin baby_donkey_mule baby_fox baby_goat baby_hoglin baby_horse baby_llama baby_panda baby_piglin baby_polar_bear baby_rabbit baby_sheep baby_squid baby_strider baby_turtle baby_villager baby_wolf baby_zombie baby_zombie_villager bat bat_v2 bee blaze breeze camel camel_husk cat chicken chicken.cold cod copper_golem copper_golem_running copper_golem_sitting copper_golem_star cow cow.cold cow.v2 cow.warm cow_v1.0 creaking creeper creeper.v1.0 drowned drowned_v1.0 ender_crystal ender_dragon enderman enderman_v1.0 evoker evoker_v1.0 fox frog frostbite ghast glow_squid goat guardian guardian.v1.0 happy_ghast hoglin horse_v1 horse_v2 horse_v3 husk husk.v1.0 iron_golem llama magma_cube magma_cube_v2 mooshroom mooshroom.v2 mooshroom_v1.0 nautilus ocelot ocelot_v1.0 panda parrot phantom pig pig.v3 pig_v1.0 piglin pillager polar_bear pufferfish pufferfish_v1.0 rabbit rabbit.v2 rabbit_v1.0 ravager salmon sheep sheep_v1.0 shulker shulker_v1.0 skeleton slime snifflet snow_golem snow_golem.v1.0 spider spider_v1.0 squid stray stray_v1.0 strider sulfur_cube sulfur_cube_small tadpole tropical_fish turtle vex vex.v1.0 villager villager_v1.0 villager_v2 vindicator vindicator_v1.0 warden witch witch_v1.0 wither_boss wither_skeleton wither_skeleton.v1.0 wolf zombie zombie.v1.0 zombie_nautilus_coral zombie_pigman zombie_pigman_baby zombie_pigman_baby.v1.0 zombie_villager zombie_villager.v1.0 zombie_villager_v2'
+).split(' ');
 
-/** Java-имя → имя геометрии, когда они не совпадают */
+/** Java-имя → семейство геометрии, когда они не совпадают */
 const ALIAS: Record<string, string> = {
-  dragon: 'ender_dragon', enderdragon: 'ender_dragon', wither: 'wither_boss', zombified_piglin: 'zombie_pigman', zombie_pigman: 'zombie_pigman',
-  polarbear: 'polar_bear', magmacube: 'magma_cube', snowman: 'snow_golem', irongolem: 'iron_golem', villager: 'villager', horse: 'horse_v3',
-  donkey: 'horse_v3', mule: 'horse_v3', skeleton_horse: 'horse_v3', zombie_horse: 'horse_v3', piglin_brute: 'piglin', cave_spider: 'spider',
-  mooshroom: 'mooshroom', mushroom_cow: 'mooshroom', wither_skeleton: 'wither_skeleton', elder_guardian: 'guardian', tropical_fish_a: 'tropical_fish',
-  tropical_fish_b: 'tropical_fish', bat: 'bat', evoker: 'evoker', illusioner: 'evoker', pillager: 'pillager', vindicator: 'vindicator',
+  dragon: 'ender_dragon', enderdragon: 'ender_dragon', wither: 'wither_boss', zombified_piglin: 'piglin',
+  polarbear: 'polar_bear', polarbear_baby: 'polar_bear', magmacube: 'magma_cube', snowman: 'snow_golem', irongolem: 'iron_golem', horse: 'horse',
+  donkey: 'horse', mule: 'horse', skeleton_horse: 'horse', zombie_horse: 'horse', piglin_brute: 'piglin', cave_spider: 'spider',
+  mushroom_cow: 'mooshroom', elder_guardian: 'guardian', end_crystal: 'ender_crystal', fish: 'pufferfish', tropical_a: 'tropical_fish', tropical_b: 'tropical_fish',
+  illusioner: 'evoker', bear: 'polar_bear',
 };
+/** У детёныша этих мобов в игре та же модель, что у другого */
+const BABY_OF: Record<string, string> = { mooshroom: 'cow', drowned: 'zombie', husk: 'zombie' };
+const NOT_MOBS = /^(equipment|player|bed|banner|conduit|signs|shield|decorated_pot|enchantment|chest|end_crystal_beam|zombie_nautilus|happy_ghast_(body|ropes))$/;
 
-/** Имя геометрии для текстуры entity/… либо null, если модели нет */
-export function entityGeoName(path: string): string | null {
+/** Семейство модели (pig, cow, witch…) для текстуры entity/…, либо null, если модели нет */
+export function entityFamily(path: string): string | null {
   if (!path.startsWith('entity/')) return null;
   const parts = path.replace(/^entity\//, '').replace(/\.png$/, '').split('/');
-  if (/^(equipment|player|chest|bed|banner|conduit|signs|shield|decorated_pot|enchantment|end_crystal)/.test(parts[0])) return null;
-  const base = parts[parts.length - 1];
-  const stripped = base.replace(/^(temperate|cold|warm)_/, '').replace(/_(overlay|armor|outer_layer|fur|saddle|eyes|collar|charge|wool|undercoat|decoration|spots)$/, '');
-  const dir = parts[0];
-  for (const c of [base, stripped, dir]) {
+  if (/^entity\/(zombie_)?villager\/(baby|type|profession|profession_level)\//.test(path)) return null; // слои одежды, не модели
+  if (NOT_MOBS.test(parts[0]) || NOT_MOBS.test(parts[parts.length - 1])) return null;
+  const tokens = parts[parts.length - 1].split('_').filter((t) => t !== 'baby');
+  const cands: string[] = [];
+  for (let n = tokens.length; n >= 1; n--) cands.push(tokens.slice(0, n).join('_'));   // mooshroom_brown → mooshroom
+  for (let i = 1; i < tokens.length; i++) cands.push(tokens.slice(i).join('_'));          // temperate_pig → pig
+  cands.push(parts[0]);
+  const has = (n: string) => FILES.some((f) => familyOf(f) === n);
+  for (const c of cands) {
     const n = ALIAS[c] ?? c;
-    if (AVAILABLE.has(n)) return n;
+    if (has(n)) return n;
   }
   return null;
+}
+
+/** pig.v3, cow.cold, pig_v1.0, zombie_pigman_baby.v1.0 → pig / cow / zombie_pigman */
+function familyOf(file: string): string {
+  return file.replace(/^baby_/, '').replace(/(\.[a-z0-9.]+|_v\d[\w.]*)$/, '').replace(/_baby$/, '');
+}
+export const isBabyTexture = (path: string) => /(^|[_/])baby($|[_.])/.test(path.replace(/\.png$/, ''));
+const isBabyFile = (f: string) => f.startsWith('baby_') || /baby/.test(f);
+/** Какую из нескольких геометрий в файле брать (у иглобрюха три формы) */
+const PICK: Record<string, string> = { pufferfish: 'large', 'pufferfish_v1.0': 'large' };
+
+/**
+ * Геометрия для текстуры. У мобов в образцах по несколько версий раскладки (cow 64×32 и cow.v2 64×64,
+ * cold/warm варианты, детёныши) — выбираем ту, чей размер развёртки совпадает с размером картинки.
+ */
+export async function resolveGeo(path: string, imgW: number, imgH: number): Promise<Geo | null> {
+  const fam = entityFamily(path);
+  if (!fam) return null;
+  const baby = isBabyTexture(path);
+  const all = FILES.filter((f) => familyOf(f) === fam);
+  const babies = FILES.filter((f) => familyOf(f) === (BABY_OF[fam] ?? fam)).filter(isBabyFile);
+  const files = baby && babies.length ? babies : all.filter((f) => !isBabyFile(f));
+  const lower = path.toLowerCase();
+  const geos = await Promise.all(files.map((f) => loadGeo(f, PICK[f])));
+  let best: Geo | null = null, bestScore = -Infinity, bestFit = 0;
+  files.forEach((f, i) => {
+    const geo = geos[i];
+    if (!geo) return;
+    let fit = 0;   // насколько развёртка геометрии подходит к размеру картинки
+    if (geo.texW && geo.texH) {
+      if (geo.texW === imgW && geo.texH === imgH) fit = 10;
+      else if (geo.texW === imgW) fit = 6;                    // холст дорисован вниз (свинья 64×64 при раскладке 64×32)
+      else if (Math.abs(geo.texW / geo.texH - imgW / imgH) < 0.01) fit = 3; // HD-версия той же раскладки
+    } else fit = 5; // размер берётся из самой картинки
+    let score = fit;
+    if (geo.texW && geo.texH && fit >= 3) {
+      const v = /[._]v(\d+)$/.exec(f);
+      if (v) score += Number(v[1]) * 0.1;
+    }
+    // pig.v3 — раскладка холодной/тёплой свиньи; обычная остаётся классической
+    if (f === 'pig.v3') score += /cold|warm/.test(lower) ? 4 : -6;
+    for (const tag of ['cold', 'warm']) {
+      const inFile = f.includes('.' + tag), inPath = lower.includes(tag);
+      if (inFile && inPath) score += 4; else if (inFile) score -= 4;
+    }
+    if (score > bestScore) { best = geo; bestScore = score; bestFit = fit; }
+  });
+  // раскладка в Java другая (лиса 48×32, детёныш овцы…) — лучше показать плоско, чем собрать кашу
+  if (bestFit < 3) return null;
+  // раскладка детёныша в Java своя: без собственной геометрии взрослая не подходит
+  if (baby && !babies.length) return null;
+  return best;
 }
 
 /* ---------- Формат геометрии Bedrock ---------- */
@@ -52,31 +107,70 @@ interface Bone {
 /** texW/texH не заданы — размер берётся из самой картинки (так в игре у деревенских и др.) */
 export interface Geo { texW?: number; texH?: number; bones: Bone[]; /** родитель лежит в другом файле (ведьма ← житель) */ inheritFile?: string }
 
-function parseGeo(json: Record<string, unknown>): Geo | null {
+function parseGeo(json: Record<string, unknown>, pick?: string): Geo | null {
   // 1.12+: { "minecraft:geometry": [ { description: {...}, bones } ] }
   const list = json['minecraft:geometry'] as { description?: { texture_width?: number; texture_height?: number }; bones?: Bone[] }[] | undefined;
   if (Array.isArray(list) && list.length) {
-    const g = list[0];
+    const g = (pick && list.find((x) => (x as { description?: { identifier?: string } }).description?.identifier?.includes(pick))) || list[0];
     return { texW: g.description?.texture_width, texH: g.description?.texture_height, bones: g.bones ?? [] };
   }
   // 1.8: { "geometry.pig.v1.8": { texturewidth, textureheight, bones } } — первая геометрия в файле
   for (const [k, v] of Object.entries(json)) {
     if (!k.startsWith('geometry.')) continue;
+    if (pick && !k.includes(pick) && Object.keys(json).some((x) => x.includes(pick))) continue;
     const g = v as { texturewidth?: number; textureheight?: number; bones?: Bone[] };
     if (!g.bones) continue;
     let bones = g.bones;
     // «геометрия.дочерняя:геометрия.родительская» — кости родителя, часть из них переопределена (ведьма ← житель)
     const parentKey = k.includes(':') ? k.slice(k.indexOf(':') + 1) : null;
     const parent = parentKey ? (json[parentKey] as { bones?: Bone[]; texturewidth?: number; textureheight?: number } | undefined) : undefined;
-    if (parent?.bones) {
-      const own = new Map(bones.map((b) => [b.name, b]));
-      bones = [...parent.bones.map((b) => own.get(b.name) ?? b), ...bones.filter((b) => !parent.bones!.some((p) => p.name === b.name))];
-    }
+    if (parent?.bones) bones = mergeBones(parent.bones, bones);
     // родитель в другом файле: geometry.villager.v1.8 → villager.geo.json
     const inheritFile = parentKey && !parent ? parentKey.split('.')[1] : undefined;
     return { texW: g.texturewidth ?? parent?.texturewidth, texH: g.textureheight ?? parent?.textureheight, bones, inheritFile };
   }
   return null;
+}
+
+/** Кости потомка заменяют кости родителя с тем же именем; у носа ведьмы бородавка добавляется к носу жителя, а не заменяет его */
+function mergeBones(parent: Bone[], own: Bone[]): Bone[] {
+  const ownBy = new Map(own.map((b) => [b.name, b]));
+  const merged = parent.map((b) => {
+    const o = ownBy.get(b.name);
+    if (!o) return b;
+    return b.name === 'nose' ? { ...b, cubes: [...(b.cubes ?? []), ...(o.cubes ?? [])] } : o;
+  });
+  return [...merged, ...own.filter((b) => !parent.some((p) => p.name === b.name))];
+}
+
+const LAY_BODY = new Set(['cat', 'ocelot', 'ocelot_v1.0', 'wolf', 'polar_bear']);
+
+/** В образцах часть поз живёт в анимациях, а не в геометрии: возвращаем то, что в Java зашито в модель */
+function patch(name: string, geo: Geo): Geo {
+  for (const b of geo.bones) {
+    // скрещённые руки жителей/ведьмы/разбойников
+    if (b.name === 'arms' && !b.rotation && !b.bind_pose_rotation && (b.cubes?.length ?? 0) === 3) b.bind_pose_rotation = [-43, 0, 0];
+  }
+  // четвероногие: в образцах туловище стоит «столбом», а ложится оно анимацией (в Java — позой модели)
+  if (LAY_BODY.has(name)) {
+    for (const b of geo.bones) {
+      if ((b.name === 'body' || (name === 'wolf' && b.name === 'upperBody')) && !b.rotation && !b.bind_pose_rotation) b.bind_pose_rotation = [90, 0, 0];
+    }
+  }
+  if (name === 'wolf') {
+    const tail = geo.bones.find((b) => b.name === 'tail');
+    if (tail && !tail.bind_pose_rotation) tail.bind_pose_rotation = [-40, 0, 0];
+  }
+  if (name === 'pig.v3') {
+    const body = geo.bones.find((b) => b.name === 'body');
+    if (body) {
+      body.pivot = [0, 10, -1]; body.bind_pose_rotation = [90, 0, 0];
+      // второй слой тела (мех холодной свиньи) лежит поверх первого
+      const fur = body.cubes?.find((c) => Array.isArray(c.uv) && c.uv[0] === 28 && c.uv[1] === 32);
+      if (fur && !fur.inflate) fur.inflate = 0.5;
+    }
+  }
+  return geo;
 }
 
 /** Сундук: в образцах Mojang его нет (это блок-сущность), собран вручную по модели игры. Лицевая сторона — к −z */
@@ -94,35 +188,35 @@ export function isChest(path: string): boolean {
 }
 
 const mem = new Map<string, Promise<Geo | null>>();
-export function loadGeo(name: string): Promise<Geo | null> {
-  if (!mem.has(name)) {
+export function loadGeo(name: string, pick?: string): Promise<Geo | null> {
+  const memKey = name + (pick ? '#' + pick : '');
+  if (!mem.has(memKey)) {
     const p = (async () => {
       const key = `rpm.geo.${name}`;
       const stored = await idbGet<Record<string, unknown>>(key).catch(() => undefined);
       let geo: Geo | null = null;
-      if (stored) geo = parseGeo(stored);
+      if (stored) geo = parseGeo(stored, pick);
       else {
         try {
           const r = await fetch(`${CDN}${name}.geo.json`);
           if (!r.ok) return null;
           const json = await r.json();
           idbSet(key, json).catch(() => {});
-          geo = parseGeo(json);
+          geo = parseGeo(json, pick);
         } catch { return null; }
       }
       if (geo?.inheritFile && geo.inheritFile !== name) {
         const parent = await loadGeo(geo.inheritFile);
         if (parent) {
-          const own = new Map(geo.bones.map((b) => [b.name, b]));
-          geo = { ...geo, bones: [...parent.bones.map((b) => own.get(b.name) ?? b), ...geo.bones.filter((b) => !parent.bones.some((p) => p.name === b.name))] };
+          geo = { ...geo, bones: mergeBones(parent.bones, geo.bones) };
         }
       }
-      return geo;
+      return geo ? patch(name, geo) : geo;
     })();
-    mem.set(name, p);
-    p.then((g) => { if (!g) mem.delete(name); });
+    mem.set(memKey, p);
+    p.then((g) => { if (!g) mem.delete(memKey); });
   }
-  return mem.get(name)!;
+  return mem.get(memKey)!;
 }
 export const chestGeo = () => CHEST;
 
@@ -145,7 +239,8 @@ type FaceName = 'north' | 'south' | 'east' | 'west' | 'up' | 'down';
 
 /** Геометрия → четырёхугольники (центрированные, лицом к +z, масштаб 1 блок = 16 px) */
 export function geoQuads(geo: Geo, tex = 'self', imgW = 64, imgH = 32): Quad[] {
-  const TW = geo.texW ?? imgW, TH = geo.texH ?? imgH;
+  // развёртка в пикселях геометрии; если холст дорисован вниз (64×64 вместо 64×32), высота пересчитывается
+  const TW = geo.texW ?? imgW, TH = geo.texW ? (imgH * geo.texW) / imgW : geo.texH ?? imgH;
   const byName = new Map(geo.bones.map((b) => [b.name, b]));
   const out: Quad[] = [];
 

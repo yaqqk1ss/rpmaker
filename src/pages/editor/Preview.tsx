@@ -3,7 +3,7 @@ import { compositeLayers, useEditor } from './store';
 import { BaseCatalog, isCubeShaped, loadPixels, Pixels, readBase } from '../../lib/textures';
 import { cubeQuads, humanoidKind, humanoidQuads, ModelDB, modelQuads, Quad, spriteQuads } from '../../lib/blockModel';
 import { getModels } from '../../lib/modelData';
-import { chestGeo, entityGeoName, geoQuads, isChest, loadGeo } from '../../lib/entityModel';
+import { chestGeo, entityFamily, geoQuads, isChest, resolveGeo } from '../../lib/entityModel';
 import { Viewer3D } from '../../lib/gl3d';
 import { useT } from '../../i18n';
 
@@ -28,17 +28,18 @@ export function Preview({ textures, catalog }: Props) {
   const pixels = layers.length > 1 ? compositeLayers(layers) : rawPixels;
 
   const hk = path ? humanoidKind(path) : null;
-  const geoName = path && !hk ? entityGeoName(path) : null;
+  const family = path && !hk ? entityFamily(path) : null;
   const chest = !!path && isChest(path);
   const kind: 'humanoid' | 'sprite' | 'block' | 'entity' | null = hk ? 'humanoid' : path?.startsWith('item/') ? 'sprite' : path?.startsWith('block/') ? 'block'
-    : chest || geoName ? 'entity' : null;
+    : chest || family ? 'entity' : null;
   const isSky = !!path && path.startsWith('environment/');
   // солнце и луна в игре рисуются добавлением света: чёрный фон картинки не виден (аналог режима screen)
   const additive = isSky && /\/(sun|moon)/.test(path!);
 
   const [mode, setMode] = useState<Mode>('model');
   const [glFailed, setGlFailed] = useState(false);
-  const has3d = !!kind && !glFailed;
+  const [noGeo, setNoGeo] = useState<string | null>(null); // сущность без подходящей модели — показываем плоско
+  const has3d = !!kind && !glFailed && noGeo !== path;
   const effective: Mode = !has3d && mode === 'model' ? 'flat' : mode;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -125,10 +126,10 @@ export function Preview({ textures, catalog }: Props) {
       // геометрия мобов подгружается из образцов Mojang; пока её нет — пустая сцена
       viewer.setQuads([]);
       setModelsState('loading');
-      (chest ? Promise.resolve(chestGeo()) : loadGeo(geoName!)).then((geo) => {
+      (chest ? Promise.resolve(chestGeo()) : resolveGeo(path, live.w, live.h)).then((geo) => {
         if (!alive) return;
-        if (!geo) { setModelsState('failed'); return; }
         setModelsState('idle');
+        if (!geo) { setNoGeo(path); return; }
         const px = latest.current ?? live;
         const q = geoQuads(geo, 'self', px.w, px.h);
         viewer.setQuads(q);
@@ -151,7 +152,7 @@ export function Preview({ textures, catalog }: Props) {
     }
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewer, path, kind, blockModel, db, geoName, chest]);
+  }, [viewer, path, kind, blockModel, db, family, chest]);
 
   /* ---------- Правки на холсте — сразу в 3D ---------- */
   const frame = useRef(0);
