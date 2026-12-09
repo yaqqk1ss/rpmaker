@@ -165,7 +165,7 @@ export const legalEn: LegalSet = {
       ] },
       { h: '4. Withdrawing funds', p: [
         '• Withdrawal is available once the available amount reaches {minPayout}.',
-        '• Submit a request in the “Partner” tab and say where to send the money (PayPal email, card or wallet). Payouts are made manually.',
+        '• Submit a request in the “Partner” tab and choose PayPal or a bank card and enter the details. Payouts are made manually.',
         '• The requested amount is deducted from your balance right away, and new sign-ups keep accruing.',
         '• Payment-system and bank fees, and exchange-rate differences, are on the recipient’s side.',
       ] },

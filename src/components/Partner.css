@@ -13,6 +13,7 @@
 .partner-bar { height: 10px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .partner-bar i { display: block; height: 100%; background: var(--gold, #f5c542); transition: width 0.4s ease; }
 .partner-withdraw { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.partner-method { display: flex; gap: 8px; flex-wrap: wrap; }
 .partner-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 .partner-closing { border-left: 4px solid var(--gold, #f5c542); }
 .partner-modal-foot { display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; }

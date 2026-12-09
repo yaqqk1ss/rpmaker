@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Loader2, LogOut, Wallet } from 'lucide-react';
+import { Check, Copy, CreditCard, Loader2, LogOut, Wallet } from 'lucide-react';
 import { Modal } from './Modal';
 import { RefreshButton } from './RefreshButton';
 import { LegalLink } from './Legal';
@@ -21,6 +21,7 @@ export function PartnerPanel() {
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [failed, setFailed] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [method, setMethod] = useState<'paypal' | 'card'>('paypal');
   const [contact, setContact] = useState('');
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,13 +48,18 @@ export function PartnerPanel() {
       : code === 'already_closing' ? 'partner.alreadyClosing' : code === 'has_balance' ? 'partner.hasBalance' : 'partner.requestFail',
   );
 
+  /** Реквизиты: PayPal — почта, карта — 12–19 цифр. Уходят админу строкой «PayPal: …» / «Card: …» */
+  const digits = contact.replace(/[\s-]/g, '');
+  const detailsOk = method === 'paypal' ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.trim()) : /^\d{12,19}$/.test(digits);
+  const payoutContact = `${method === 'paypal' ? 'PayPal' : 'Card'}: ${method === 'paypal' ? contact.trim() : digits}`;
+
   /** Вывод (close = false) или «вывести и завершить» (close = true) */
   async function submitPayout(e: FormEvent, close: boolean) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
-      await partnerApi.requestPayout(contact, close);
+      await partnerApi.requestPayout(payoutContact, close);
       toast(t(close ? 'partner.requestedClose' : 'partner.requested'), 'ok');
       setDialog(null);
       await load();
@@ -79,6 +85,28 @@ export function PartnerPanel() {
       if (code === 'has_balance' || code === 'already_closing') load().catch(() => {});
     } finally { setBusy(false); }
   }
+
+  const payoutFields = (
+    <>
+      <div className="partner-method" role="radiogroup" aria-label={t('partner.method')}>
+        {(['paypal', 'card'] as const).map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={method === m}
+            className={`btn btn-sm ${method === m ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => { setMethod(m); setContact(''); }}>
+            {m === 'paypal' ? <Wallet /> : <CreditCard />} {t(m === 'paypal' ? 'partner.methodPaypal' : 'partner.methodCard')}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>{t(method === 'paypal' ? 'partner.paypalLabel' : 'partner.cardLabel')}</span>
+        <input className="input" value={contact} maxLength={method === 'paypal' ? 120 : 30} autoFocus
+          type={method === 'paypal' ? 'email' : 'text'} inputMode={method === 'paypal' ? 'email' : 'numeric'}
+          autoComplete="off" onChange={(e) => setContact(e.target.value)}
+          placeholder={t(method === 'paypal' ? 'partner.paypalPh' : 'partner.cardPh')} aria-invalid={!!contact && !detailsOk} />
+        {!!contact && !detailsOk && <span className="err">{t(method === 'paypal' ? 'partner.paypalBad' : 'partner.cardBad')}</span>}
+      </label>
+    </>
+  );
 
   if (failed && !stats) {
     return (
@@ -168,14 +196,11 @@ export function PartnerPanel() {
       <Modal open={dialog === 'withdraw'} onClose={() => setDialog(null)} title={t('partner.modalTitle')} width={460}>
         <form onSubmit={(e) => submitPayout(e, false)} className="auth-form" noValidate>
           <p className="muted" style={{ marginTop: 0 }}>{t('partner.modalText', { amount: eur(stats?.availableCents ?? 0) })}</p>
-          <label className="field">
-            <span>{t('partner.contact')}</span>
-            <input className="input" value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} placeholder={t('partner.contactPh')} autoFocus />
-          </label>
+          {payoutFields}
           {termsCheck}
           <div className="partner-modal-foot">
             <button type="button" className="btn btn-ghost" onClick={() => setDialog(null)}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" disabled={busy || !agree || contact.trim().length < 3}>
+            <button className="btn btn-primary" disabled={busy || !agree || !detailsOk}>
               {busy ? <Loader2 className="spin" /> : <Wallet />} {t('partner.send')}
             </button>
           </div>
@@ -187,14 +212,11 @@ export function PartnerPanel() {
         {enough ? (
           <form onSubmit={(e) => submitPayout(e, true)} className="auth-form" noValidate>
             <p className="muted" style={{ marginTop: 0 }}>{t('partner.endWithdrawText', { amount: eur(stats?.availableCents ?? 0) })}</p>
-            <label className="field">
-              <span>{t('partner.contact')}</span>
-              <input className="input" value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} placeholder={t('partner.contactPh')} autoFocus />
-            </label>
+            {payoutFields}
             {termsCheck}
             <div className="partner-modal-foot">
               <button type="button" className="btn btn-ghost" onClick={() => setDialog(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-danger" disabled={busy || !agree || contact.trim().length < 3}>
+              <button className="btn btn-danger" disabled={busy || !agree || !detailsOk}>
                 {busy ? <Loader2 className="spin" /> : <LogOut />} {t('partner.withdrawAndEnd')}
               </button>
             </div>
