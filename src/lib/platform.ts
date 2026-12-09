@@ -34,7 +34,7 @@ export const bridge = typeof window !== 'undefined' ? window.rpm : undefined;
 export const isDesktop = !!bridge?.isDesktop;
 export const vanilla: RpmBridge['vanilla'] = bridge?.vanilla ?? webVanilla;
 
-export const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker-releases/releases/latest/download/RPMaker-Setup.exe';
+export const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker/releases/latest/download/RPMaker-Setup.exe';
 export const goDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener');
 
 export const WEB_PACK_LIMIT = 1;
