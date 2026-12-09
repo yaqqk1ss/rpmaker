@@ -3,6 +3,7 @@ import { compositeLayers, useEditor } from './store';
 import { BaseCatalog, isCubeShaped, loadPixels, Pixels, readBase } from '../../lib/textures';
 import { cubeQuads, humanoidKind, humanoidQuads, ModelDB, modelQuads, Quad, spriteQuads } from '../../lib/blockModel';
 import { getModels } from '../../lib/modelData';
+import { chestGeo, entityGeoName, geoQuads, isChest, loadGeo } from '../../lib/entityModel';
 import { Viewer3D } from '../../lib/gl3d';
 import { useT } from '../../i18n';
 
@@ -27,7 +28,10 @@ export function Preview({ textures, catalog }: Props) {
   const pixels = layers.length > 1 ? compositeLayers(layers) : rawPixels;
 
   const hk = path ? humanoidKind(path) : null;
-  const kind: 'humanoid' | 'sprite' | 'block' | null = hk ? 'humanoid' : path?.startsWith('item/') ? 'sprite' : path?.startsWith('block/') ? 'block' : null;
+  const geoName = path && !hk ? entityGeoName(path) : null;
+  const chest = !!path && isChest(path);
+  const kind: 'humanoid' | 'sprite' | 'block' | 'entity' | null = hk ? 'humanoid' : path?.startsWith('item/') ? 'sprite' : path?.startsWith('block/') ? 'block'
+    : chest || geoName ? 'entity' : null;
   const isSky = !!path && path.startsWith('environment/');
   // солнце и луна в игре рисуются добавлением света: чёрный фон картинки не виден (аналог режима screen)
   const additive = isSky && /\/(sun|moon)/.test(path!);
@@ -117,6 +121,21 @@ export function Preview({ textures, catalog }: Props) {
     let alive = true;
     const live = latest.current;
     let quads: Quad[] = [];
+    if (kind === 'entity') {
+      // геометрия мобов подгружается из образцов Mojang; пока её нет — пустая сцена
+      viewer.setQuads([]);
+      setModelsState('loading');
+      (chest ? Promise.resolve(chestGeo()) : loadGeo(geoName!)).then((geo) => {
+        if (!alive) return;
+        if (!geo) { setModelsState('failed'); return; }
+        setModelsState('idle');
+        const px = latest.current ?? live;
+        const q = geoQuads(geo, 'self', px.w, px.h);
+        viewer.setQuads(q);
+        viewer.setTexture('self', latest.current ?? live);
+      });
+      return () => { alive = false; };
+    }
     if (kind === 'humanoid') quads = humanoidQuads(hk!, live.w, live.h);
     else if (kind === 'sprite') quads = spriteQuads(texId, live);
     else {
@@ -132,7 +151,7 @@ export function Preview({ textures, catalog }: Props) {
     }
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewer, path, kind, blockModel, db]);
+  }, [viewer, path, kind, blockModel, db, geoName, chest]);
 
   /* ---------- Правки на холсте — сразу в 3D ---------- */
   const frame = useRef(0);
@@ -140,7 +159,7 @@ export function Preview({ textures, catalog }: Props) {
     if (!viewer || !kind || !pixels) return;
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
-      const id = kind === 'humanoid' ? 'self' : texId;
+      const id = kind === 'humanoid' || kind === 'entity' ? 'self' : texId;
       if (kind === 'sprite') viewer.setQuads(spriteQuads(texId, pixels)); // контур с толщиной зависит от рисунка
       viewer.setTexture(id, pixels);
       // та же текстура может быть обёрткой «self» и id — у блока всегда id
@@ -175,7 +194,7 @@ export function Preview({ textures, catalog }: Props) {
       </div>
       {show3d && (
         <p className="preview-note faint">
-          {kind === 'block' && modelsState === 'loading' ? t('editor.modelsLoading') : kind === 'block' && modelsState === 'failed' ? t('editor.modelsFailed') : t('editor.preview3dHint')}
+          {(kind === 'block' || kind === 'entity') && modelsState === 'loading' ? t('editor.modelsLoading') : (kind === 'block' || kind === 'entity') && modelsState === 'failed' ? t('editor.modelsFailed') : t('editor.preview3dHint')}
         </p>
       )}
     </div>
