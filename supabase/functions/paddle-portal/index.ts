@@ -1,13 +1,3 @@
-// Supabase Edge Function: ссылка на Customer Portal Paddle («Управление подпиской» в профиле) —
-// там отмена, смена способа оплаты, история счетов. UI Paddle, своего экрана не делаем.
-//
-// Секреты:
-//   PADDLE_API_KEY — серверный ключ Paddle (pdl_sdbx_apikey_… в sandbox, pdl_live_apikey_… в live;
-//                    окружение определяется по этому префиксу, отдельно задавать не нужно).
-//   SUPABASE_URL, SUPABASE_ANON_KEY — подставляются Supabase автоматически.
-// Деплой: supabase functions deploy paddle-portal
-// (по умолчанию, БЕЗ --no-verify-jwt — вызывающий обязан быть вошедшим пользователем).
-
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
@@ -41,8 +31,6 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return json(401, { error: 'not_authenticated' });
 
-  // анонимный ключ + JWT вызывающего — читаем profiles так же, как обычный клиент (через RLS),
-  // поэтому customer_id берётся только из СВОЕЙ строки, не из входных данных запроса
   const db = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
   const { data: { user } } = await db.auth.getUser();
   if (!user) return json(401, { error: 'not_authenticated' });
@@ -63,7 +51,6 @@ Deno.serve(async (req) => {
     console.error('paddle-portal: Paddle API error', resp.status, await resp.text());
     return json(502, { error: 'paddle_error' });
   }
-  // сессия одноразовая и короткоживущая — не кэшируем, отдаём только ссылку (не весь объект сессии)
   const data = await resp.json();
   const url = data?.data?.urls?.general?.overview;
   if (!url) { console.error('paddle-portal: no overview url in response', JSON.stringify(data)); return json(502, { error: 'paddle_error' }); }

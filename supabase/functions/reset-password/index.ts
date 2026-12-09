@@ -1,13 +1,3 @@
-// Supabase Edge Function: сброс пароля по коду восстановления (без доступа к почте —
-// приложение не умеет принимать deep-link из письма, см. README про Site URL).
-// Коды выдаёт authApi.generateRecoveryCodes() (src/lib/auth.ts), хэш (sha256 hex) лежит
-// в public.recovery_codes. Менять пароль произвольному пользователю можно только через
-// service-role (auth.admin.updateUserById) — обычный RPC из Postgres так не умеет.
-//
-// Секреты: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — подставляются Supabase автоматически.
-// Деплой: supabase functions deploy reset-password --no-verify-jwt
-// (вызывающий как раз забыл пароль — сессии и JWT у него нет).
-
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
@@ -21,7 +11,6 @@ const CORS = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS } });
 
-// та же проверка, что checkPassword() в src/lib/auth.ts — латиница, цифры, обычные спецсимволы
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
 const PASSWORD_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=[\]{}|;:'",.<>/?`~\\]+$/;
@@ -29,7 +18,6 @@ function validPassword(p: string): boolean {
   return p.length >= PASSWORD_MIN && p.length <= PASSWORD_MAX && PASSWORD_RE.test(p) && /[A-Za-z]/.test(p) && /[0-9]/.test(p);
 }
 
-/** та же каноникализация, что canonCode() на клиенте — без неё хэш не совпадёт */
 function canonCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
@@ -60,8 +48,6 @@ Deno.serve(async (req) => {
   const { data: profile } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
   const hash = await sha256Hex(code);
 
-  // Не раскрываем, существует ли такая почта — несуществующий email просто никогда не
-  // найдёт совпадение кода, ответ в обоих случаях один и тот же (см. анти-энумерацию в auth.ts).
   const { data: match } = profile
     ? await db.from('recovery_codes').select('id').eq('user_id', profile.id).eq('code_hash', hash).is('used_at', null).maybeSingle()
     : { data: null };
@@ -70,8 +56,6 @@ Deno.serve(async (req) => {
   const { error: pwErr } = await db.auth.admin.updateUserById(profile!.id, { password: newPassword });
   if (pwErr) { console.error(pwErr); return json(500, { error: 'password_update_failed' }); }
 
-  // Код сгорает только после успешной смены пароля — если бы наоборот, сбой на этом шаге
-  // сжёг бы код без реального сброса пароля.
   const { error: markErr } = await db.from('recovery_codes').update({ used_at: Date.now() }).eq('id', match.id);
   if (markErr) console.error('reset-password: failed to mark code used', markErr);
 

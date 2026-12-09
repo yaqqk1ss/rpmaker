@@ -4,7 +4,6 @@ import { useT } from '../../i18n';
 
 const BARS = 160;
 
-/** Пики громкости буфера — по максимуму амплитуды в каждом «столбике» волны */
 function peaks(buffer: AudioBuffer, n: number): number[] {
   const data = buffer.getChannelData(0);
   const step = Math.max(1, Math.floor(data.length / n));
@@ -24,7 +23,6 @@ function fmt(t: number) {
   return `${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
 }
 
-/** Волна буфера с перетаскиваемыми границами обрезки (как в обычных аудиоредакторах) */
 export function Waveform({ buffer, start, end, playhead, onChange }: {
   buffer: AudioBuffer; start: number; end: number; playhead?: number | null; onChange(start: number, end: number): void;
 }) {

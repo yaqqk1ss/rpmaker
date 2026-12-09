@@ -4,7 +4,6 @@ import { RGBA, rgbaCss, uniqueColors, useEditor } from './store';
 import { hexToRgba, rgbaToHex } from '../../lib/textures';
 import { useT } from '../../i18n';
 
-// Базовая палитра: земля, камень, растения, руды, акценты
 const PRESET = [
   '#000000', '#1c1c22', '#3b3b44', '#5c5c66', '#7d7d7d', '#a3a3a3', '#cfcfcf', '#ffffff',
   '#3a2414', '#5e3d22', '#8b5e3c', '#a27352', '#c49a6c', '#dccf9c', '#e8dfb4', '#f4ecd0',

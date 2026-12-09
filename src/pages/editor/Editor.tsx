@@ -29,7 +29,6 @@ import { toast } from '../../components/Toast';
 import { LogoMark } from '../../components/Logo';
 import './Editor.css';
 
-// code — физическая клавиша (KeyboardEvent.code): не зависит от раскладки, поэтому работает и в русской/украинской
 const TOOLS: { id: Tool; icon: typeof Brush; key: string; code: string }[] = [
   { id: 'pencil', icon: Brush, key: 'B', code: 'KeyB' },
   { id: 'eraser', icon: Eraser, key: 'E', code: 'KeyE' },
@@ -41,8 +40,6 @@ const TOOLS: { id: Tool; icon: typeof Brush; key: string; code: string }[] = [
   { id: 'replace', icon: Replace, key: 'R', code: 'KeyR' },
 ];
 
-/** Поля, в которые реально вводят текст: в них горячие клавиши не перехватываем. Ползунки, цвета,
- *  чекбоксы и кнопки после клика сохраняют фокус — раньше из-за них клавиши «умирали» до следующего клика */
 function isTyping(el: EventTarget | null): boolean {
   const t = el as HTMLElement | null;
   if (!t || !t.closest) return false;
@@ -62,7 +59,6 @@ export function Editor() {
   const loaded = usePacks((s) => s.loaded);
   const { setTexture, removeTexture } = usePacks();
 
-  // подписка только на нужные поля — чтобы мазки не перерисовывали весь экран
   const ed = useEditor(useShallow((s) => ({
     tool: s.tool, size: s.size, mirror: s.mirror, grid: s.grid, fillShapes: s.fillShapes, zoom: s.zoom, moveActive: s.moveActive,
     path: s.path, pixels: s.pixels, original: s.original,
@@ -81,7 +77,6 @@ export function Editor() {
   const pngRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number>(undefined);
 
-  /* ---------- Загрузка каталога базовых текстур ---------- */
   useEffect(() => { useVersions.getState().load(); }, []);
   useEffect(() => {
     if (!pack) return;
@@ -97,14 +92,11 @@ export function Editor() {
   }, [pack?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const progress = useVanillaProgress((s) => (pack ? s.byId[pack.version] : undefined));
 
-  /* ---------- Если пак не найден ---------- */
   useEffect(() => { if (loaded && !pack) navigate('/profile', { replace: true }); }, [loaded, pack, navigate]);
-  /* ---------- Пак сверх лимита — только скачивание ---------- */
   useEffect(() => {
     if (pack?.locked) { toast(t('editor.locked'), 'info'); navigate('/profile', { replace: true }); }
   }, [pack?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---------- Открытие текстуры ---------- */
   const openTexture = useCallback(async (path: string) => {
     const p = usePacks.getState().packs.find((x) => x.id === id);
     const entry = p?.textures[path];
@@ -117,14 +109,12 @@ export function Editor() {
     setShowOriginal(false);
   }, [id, catalog]);
 
-  // При входе — открыть первую текстуру; при уходе — закрыть
   useEffect(() => {
     const first = pack && Object.keys(pack.textures).sort()[0];
     if (first && !useEditor.getState().path) openTexture(first);
   }, [pack?.id, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => useEditor.getState().close(), []);
 
-  /* ---------- Автосохранение после каждого мазка ---------- */
   const save = useCallback(() => {
     setSaved('saving');
     clearTimeout(saveTimer.current);
@@ -137,7 +127,6 @@ export function Editor() {
     }, 300);
   }, [id, setTexture]);
   useEffect(() => () => {
-    // сохранить несохранённое при уходе со страницы
     if (saveTimer.current) {
       clearTimeout(saveTimer.current);
       const { pixels, layers, path } = useEditor.getState();
@@ -148,7 +137,6 @@ export function Editor() {
     }
   }, [id, setTexture]);
 
-  /* ---------- Добавление текстур ---------- */
   async function addTextures(paths: string[]) {
     if (!catalog || !id) return;
     let added = 0;
@@ -172,7 +160,6 @@ export function Editor() {
     toast(t('editor.removed'), 'info');
   }
 
-  /* ---------- Экспорт ---------- */
   async function doExport() {
     if (!pack) return;
     setExporting(true);
@@ -183,7 +170,6 @@ export function Editor() {
     finally { setExporting(false); }
   }
 
-  /* ---------- Действия с текстурой ---------- */
   function resetToOriginal() {
     if (!ed.original) return;
     useEditor.getState().replace(clonePixels(ed.original));
@@ -209,8 +195,6 @@ export function Editor() {
     toast(t('editor.hdDone', { w: p.w * 2, h: p.h * 2 }));
   }
 
-  /* ---------- Горячие клавиши ----------
-   * По e.code, а не e.key: так B/E/G/Ctrl+Z работают в любой раскладке (в русской e.key — «и», «у», «п»…) */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
@@ -240,7 +224,6 @@ export function Editor() {
     return () => window.removeEventListener('keydown', onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---------- Список текстур пака ---------- */
   const entries = useMemo(() => Object.values(pack?.textures ?? {}).sort((a, b) => a.path.localeCompare(b.path)), [pack?.textures]);
   const cats = useMemo(() => Array.from(new Set(entries.map((e) => categoryOf(e.path)))), [entries]);
   const shown = entries.filter((e) => (filter === 'all' || categoryOf(e.path) === filter) && (!q || matchesQuery(e.path, q)));
@@ -252,7 +235,6 @@ export function Editor() {
 
   return (
     <div className="editor">
-      {/* ---------- Верхняя панель ---------- */}
       <header className="ed-top">
         <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile')}><ArrowLeft /> {t('editor.back')}</button>
         <div className="ed-title">
@@ -278,7 +260,6 @@ export function Editor() {
       </header>
 
       <div className="ed-body">
-        {/* ---------- Слева: текстуры пака ---------- */}
         <aside className="ed-left">
           <div className="ed-left-head">
             <h3 className="h-pixel">{t('editor.textures')} <i className="faint">{entries.length}</i></h3>
@@ -318,7 +299,6 @@ export function Editor() {
           )}
         </aside>
 
-        {/* ---------- Центр: инструменты и холст ---------- */}
         <section className="ed-center">
           {ed.pixels ? (
             <>
@@ -435,7 +415,6 @@ export function Editor() {
           )}
         </section>
 
-        {/* ---------- Справа: палитра / пак ---------- */}
         <aside className="ed-right">
           <div className="ed-tabs" role="tablist">
             {([['paint', t('editor.colors'), PaletteIcon], ['pack', t('editor.pack'), Settings2], ['sounds', t('editor.soundsTab'), Music2]] as const).map(([k, label, I]) => (
@@ -470,7 +449,6 @@ export function Editor() {
   );
 }
 
-/** Параметры инструмента «Замена цвета»: что → на что, допуск, сохранение полутонов */
 function ReplaceOptions({ onApplied }: { onApplied(): void }) {
   const t = useT();
   const from = useEditor((s) => s.replaceFrom);
@@ -509,7 +487,6 @@ function ReplaceOptions({ onApplied }: { onApplied(): void }) {
   );
 }
 
-/** Полоска скачивания текстур версии с серверов Mojang */
 function DownloadProgress({ version, progress }: { version: string; progress?: { stage: string; received?: number; total?: number } }) {
   const t = useT();
   const pct = progress?.total ? Math.round(((progress.received ?? 0) / progress.total) * 100) : 0;

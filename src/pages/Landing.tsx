@@ -17,8 +17,6 @@ import { useT } from '../i18n';
 import './Landing.css';
 
 const FEATURE_ICONS = [Brush, Layers, GitBranch, PackageOpen, Images, Download];
-/** Публичный сайт (не внутри Electron) — веб-демо: можно войти и собрать один пак; оформление
- *  тарифа и всё остальное ведут к скачиванию приложения (ссылка — в lib/platform). */
 
 const rise = {
   hidden: { opacity: 0, y: 26 },
@@ -32,7 +30,6 @@ export function Landing() {
   const versions = useVersions((s) => s.list);
   const navigate = useNavigate();
   const [auth, setAuth] = useState<null | 'login' | 'register'>(null);
-  /** цена, которую выбрали до входа — после входа сразу открываем её оплату */
   const [afterAuth, setAfterAuth] = useState<string | null>(null);
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
 
@@ -61,7 +58,6 @@ export function Landing() {
         </div>
       </nav>
 
-      {/* ---------- Hero ---------- */}
       <section className="hero">
         <motion.div className="hero-copy" initial="hidden" animate="show" key={t.lang}>
           <motion.span className="chip chip-grass" variants={rise} custom={0}>
@@ -97,7 +93,6 @@ export function Landing() {
         </motion.div>
       </section>
 
-      {/* ---------- Возможности ---------- */}
       <section id="features" className="land-section">
         <motion.h2 className="h-pixel sec-title" initial="hidden" whileInView="show" viewport={{ once: true }} variants={rise}>
           {t('landing.featuresTitle')}
@@ -117,7 +112,6 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ---------- Как это работает ---------- */}
       <section className="land-section">
         <h2 className="h-pixel sec-title">{t('landing.stepsTitle')}</h2>
         <ol className="steps">
@@ -130,13 +124,11 @@ export function Landing() {
         </ol>
       </section>
 
-      {/* ---------- Тарифы ---------- */}
       <section id="pricing" className="land-section">
         <h2 className="h-pixel sec-title">{t('landing.pricingTitle')}</h2>
         <p className="muted sec-sub">{t('landing.pricingSub')}</p>
         <PricingCards current={user?.plan}
           onNeedAuth={(priceId) => {
-            // на публичном сайте входа нет вообще — оформление тарифа начинается со скачивания приложения
             if (!isDesktop) { goDownload(); return; }
             setAfterAuth(priceId); setAuth('register');
           }}
@@ -144,7 +136,6 @@ export function Landing() {
             if (!isDesktop) { goDownload(); return; }
             if (!user) { setAfterAuth(null); setAuth('register'); return; }
             if (user.plan === 'free') return;
-            // понижение с Pro до Free — не делаем молча, это реальная потеря возможностей
             setConfirmDowngrade(true);
           }} />
       </section>
@@ -161,7 +152,6 @@ export function Landing() {
         </div>
       </Modal>
 
-      {/* ---------- Финальный призыв ---------- */}
       {!user && (
         <section className="land-section">
           <motion.div className="final-cta notch" initial={{ opacity: 0, scale: 0.97 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>

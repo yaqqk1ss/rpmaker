@@ -1,33 +1,12 @@
--- Партнёрская программа. Выполнять ПОСЛЕ server/referral.sql (нужна колонка profiles.referred_by).
--- Безопасно перезапускать: всё через IF NOT EXISTS / CREATE OR REPLACE.
---
--- Модель: партнёр — обычный аккаунт с is_partner = true и своим partner_code. Регистрации по
--- ссылке ?ref=<partner_code> пишут этот код в profiles.referred_by (см. referral.sql).
--- Партнёру admin_set_partner() ставит plan = 'pro' — серверные квоты (триггеры паков) смотрят
--- на plan, поэтому возможности Pro у него настоящие, а не только на вид в интерфейсе.
---
--- Начисление считаем ТОЛЬКО по подтверждённым почтам (auth.users.email_confirmed_at) — иначе
--- можно накрутить регистрациями с чужими адресами. Ставки — в partner_earned_cents(): меняются
--- здесь одним местом, клиент сумму не считает, только показывает.
-
 alter table public.profiles add column if not exists is_partner boolean not null default false;
 alter table public.profiles add column if not exists partner_code text;
 create unique index if not exists profiles_partner_code_key on public.profiles (partner_code) where partner_code is not null;
--- is_partner / partner_code не входят в колоночные права UPDATE для authenticated (см. supabase_schema.sql),
--- так что пользователь сам партнёром стать не может.
 
--- ---------------------------------------------------------------------------
--- Ставки: 0.07 € за подтверждённую регистрацию + 1.00 € за каждого, кто оформил подписку
--- (paddle_subscription_id заполняет только вебхук Paddle).
--- ---------------------------------------------------------------------------
 create or replace function public.partner_earned_cents(p_signups int, p_pro int)
 returns int language sql immutable as $$
   select p_signups * 7 + p_pro * 100;
 $$;
 
--- ---------------------------------------------------------------------------
--- Заявки на выплату. Пишутся только через RPC partner_request_payout().
--- ---------------------------------------------------------------------------
 create table if not exists public.partner_payouts (
   id           uuid primary key default gen_random_uuid(),
   user_id      uuid not null references public.profiles(id) on delete cascade,
@@ -44,9 +23,6 @@ create policy "partner_payouts_self_read" on public.partner_payouts for select u
 drop policy if exists "partner_payouts_admin_read" on public.partner_payouts;
 create policy "partner_payouts_admin_read" on public.partner_payouts for select using (public.is_admin());
 
--- ---------------------------------------------------------------------------
--- Статистика самого партнёра (security definer — читает auth.users, недоступный клиенту)
--- ---------------------------------------------------------------------------
 create or replace function public.partner_stats()
 returns table (code text, signups int, pro int, earned_cents int, requested_cents int, paid_cents int, available_cents int)
 language plpgsql security definer set search_path = public stable
@@ -73,7 +49,6 @@ begin
 end;
 $$;
 
--- Заявка на вывод: только если накоплено не меньше 50 €; забирает весь доступный остаток.
 create or replace function public.partner_request_payout(p_contact text)
 returns int
 language plpgsql security definer set search_path = public
@@ -83,7 +58,7 @@ declare
   v_contact text := btrim(coalesce(p_contact, ''));
 begin
   if auth.uid() is null then raise exception 'forbidden'; end if;
-  perform pg_advisory_xact_lock(hashtext(auth.uid()::text)); -- два клика подряд не создадут две заявки на одну сумму
+  perform pg_advisory_xact_lock(hashtext(auth.uid()::text));
   if length(v_contact) < 3 or length(v_contact) > 200 then raise exception 'bad_contact'; end if;
   select * into s from public.partner_stats();
   if s.available_cents < 5000 then raise exception 'below_minimum'; end if;
@@ -93,9 +68,6 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------------------
--- Админ: статистика по всем реф-кодам (в т.ч. не партнёрским), назначение/снятие партнёра, выплаты
--- ---------------------------------------------------------------------------
 create or replace function public.admin_referral_stats()
 returns table (code text, total int, confirmed int, pro int, earned_cents int)
 language plpgsql security definer set search_path = public stable
@@ -116,7 +88,6 @@ begin
 end;
 $$;
 
--- p_code = null — снять партнёрку (Pro остаётся только если есть живая подписка Paddle)
 create or replace function public.admin_set_partner(p_user_id uuid, p_code text default null)
 returns void
 language plpgsql security definer set search_path = public
@@ -150,7 +121,6 @@ begin
 end;
 $$;
 
--- публичный срез профиля теперь знает, партнёр ли игрок (для тега на странице игрока)
 drop function if exists public.get_public_profiles(uuid[]);
 create or replace function public.get_public_profiles(p_ids uuid[] default null)
 returns table (id uuid, name text, avatar text, plan text, banned boolean, created_at bigint, is_partner boolean)
@@ -162,7 +132,6 @@ as $$
 $$;
 grant execute on function public.get_public_profiles(uuid[]) to anon, authenticated;
 
--- служебные функции — только вошедшим (внутри ещё своя проверка)
 revoke all on function public.partner_stats() from public, anon;
 revoke all on function public.partner_request_payout(text) from public, anon;
 revoke all on function public.admin_referral_stats() from public, anon;

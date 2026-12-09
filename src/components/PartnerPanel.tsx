@@ -13,7 +13,6 @@ import './Partner.css';
 
 type Dialog = null | 'withdraw' | 'end';
 
-/** Вкладка «Партнёрка» в профиле: ссылка, регистрации по ней, примерная выплата, вывод от 50 € и завершение партнёрства */
 export function PartnerPanel() {
   const t = useT();
   const user = useAuth((s) => s.user)!;
@@ -48,12 +47,10 @@ export function PartnerPanel() {
       : code === 'already_closing' ? 'partner.alreadyClosing' : code === 'has_balance' ? 'partner.hasBalance' : 'partner.requestFail',
   );
 
-  /** Реквизиты: PayPal — почта, карта — 12–19 цифр. Уходят админу строкой «PayPal: …» / «Card: …» */
   const digits = contact.replace(/[\s-]/g, '');
   const detailsOk = method === 'paypal' ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.trim()) : /^\d{12,19}$/.test(digits);
   const payoutContact = `${method === 'paypal' ? 'PayPal' : 'Card'}: ${method === 'paypal' ? contact.trim() : digits}`;
 
-  /** Вывод (close = false) или «вывести и завершить» (close = true) */
   async function submitPayout(e: FormEvent, close: boolean) {
     e.preventDefault();
     if (busy) return;
@@ -70,7 +67,6 @@ export function PartnerPanel() {
     } finally { setBusy(false); }
   }
 
-  /** Завершить сразу — только когда на балансе меньше минимума, накопленное сгорает */
   async function quit() {
     if (busy) return;
     setBusy(true);
@@ -78,7 +74,7 @@ export function PartnerPanel() {
       await partnerApi.quit();
       setDialog(null);
       toast(t('partner.ended'), 'info');
-      await useAuth.getState().update({}); // пустой патч = перечитать профиль: вкладка и тег пропадут
+      await useAuth.getState().update({});
     } catch (ex) {
       const code = (ex as Error).message;
       toast(errText(code), 'err');
@@ -192,7 +188,6 @@ export function PartnerPanel() {
         </div>
       )}
 
-      {/* ---- обычный вывод: партнёрство продолжается ---- */}
       <Modal open={dialog === 'withdraw'} onClose={() => setDialog(null)} title={t('partner.modalTitle')} width={460}>
         <form onSubmit={(e) => submitPayout(e, false)} className="auth-form" noValidate>
           <p className="muted" style={{ marginTop: 0 }}>{t('partner.modalText', { amount: eur(stats?.availableCents ?? 0) })}</p>
@@ -207,7 +202,6 @@ export function PartnerPanel() {
         </form>
       </Modal>
 
-      {/* ---- завершение партнёрства ---- */}
       <Modal open={dialog === 'end'} onClose={() => setDialog(null)} title={t('partner.endTitle')} width={480}>
         {enough ? (
           <form onSubmit={(e) => submitPayout(e, true)} className="auth-form" noValidate>

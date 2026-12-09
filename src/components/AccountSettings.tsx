@@ -12,7 +12,6 @@ import { usePacks } from '../lib/packs';
 import { useT } from '../i18n';
 import './AccountSettings.css';
 
-/** Блок в профиле: согласия, документы, поддержка, админка, удаление аккаунта */
 export function AccountSettings() {
   const t = useT();
   const user = useAuth((s) => s.user)!;

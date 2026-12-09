@@ -6,7 +6,6 @@ import { useEditor } from './store';
 import { toast } from '../../components/Toast';
 import { useT } from '../../i18n';
 
-/** Слои (Pro): загрузить PNG поверх текущей текстуры, выбрать слой для рисования, порядок как в Фотошопе */
 export function LayersPanel({ onChange, onNeedPro }: { onChange(): void; onNeedPro(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);

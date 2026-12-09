@@ -1,4 +1,3 @@
-/** Логотип: пиксельная «кисть-блок» + надпись */
 export function Logo({ size = 18, mark = true }: { size?: number; mark?: boolean }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: size * 0.6 }}>
@@ -11,7 +10,6 @@ export function Logo({ size = 18, mark = true }: { size?: number; mark?: boolean
 }
 
 export function LogoMark({ size = 24 }: { size?: number }) {
-  // 8×8 пиксельный значок: блок с мазком кисти
   const px = [
     '..gggg..',
     '.gGGGgg.',

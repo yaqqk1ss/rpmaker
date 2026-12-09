@@ -11,11 +11,8 @@ import './Pricing.css';
 
 interface Props {
   current?: Plan;
-  /** выбран бесплатный тариф */
   onChooseFree(): void;
-  /** платный тариф выбран без входа — сначала регистрация, потом оплата этой цены */
   onNeedAuth?(priceId: string): void;
-  /** вызывается перед открытием оплаты (например, закрыть модалку под ней) */
   onCheckout?(): void;
 }
 
@@ -65,7 +62,6 @@ export function PricingCards({ current, onChooseFree, onNeedAuth, onCheckout }: 
         </motion.article>
 
         {tiers.map((tier, i) => {
-          // без годовой цены у тарифа — показываем месячную
           const priceId = (frequency === 'year' && tier.priceId.year) || tier.priceId.month;
           const per = priceId === tier.priceId.year ? t('pricing.perYear') : t(`pricing.${tier.i18nKey}.per`);
           const formatted = prices[priceId];

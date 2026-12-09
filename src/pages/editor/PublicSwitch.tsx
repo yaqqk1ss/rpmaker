@@ -6,11 +6,6 @@ import { useAuth } from '../../lib/auth';
 import { toast } from '../../components/Toast';
 import { useT } from '../../i18n';
 
-/**
- * Переключатель «Публичный» в шапке редактора.
- * Паки публичные по умолчанию; скрыть пак может только Pro.
- * Значок-предупреждение — если пак не скрыт, но другим всё равно не виден (копия без изменений и т. п.).
- */
 export function PublicSwitch({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -20,7 +15,6 @@ export function PublicSwitch({ pack, onNeedPro }: { pack: Pack; onNeedPro(): voi
   const on = !pack.hidden;
   const block = publishBlock(pack);
 
-  // такой же пак у другого автора в галерее — проверяем после правок
   useEffect(() => {
     if (!user || pack.hidden) { setDup(false); return; }
     let alive = true;

@@ -4,9 +4,9 @@ import { HashRouter } from 'react-router-dom';
 import { App } from './App';
 import { captureRef } from './lib/referral';
 import './styles/global.css';
-import './styles/mobile.css'; // последним — перекрывает стили компонентов на узких экранах
+import './styles/mobile.css';
 
-captureRef(); // ?ref=код партнёра из ссылки — запоминаем до регистрации
+captureRef();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

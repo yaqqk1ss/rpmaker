@@ -1,17 +1,3 @@
--- Партнёрка, часть 2. Выполнять ПОСЛЕ referral.sql и partners.sql. Безопасно перезапускать.
---
--- Что меняется:
---  1) Ставки теперь в таблице partner_settings (меняет админ), а не зашиты в функцию.
---  2) Начисления фиксируются в журнале partner_ledger по ставке НА МОМЕНТ начисления —
---     смена ставки не пересчитывает старое (раньше баланс считался как «регистрации × ставка»,
---     и после смены цены менялись бы уже выведенные суммы).
---  3) Завершение партнёрства: «вывести и завершить» (после выплаты, новые начисления сгорают)
---     или сразу, если на балансе меньше минимума.
---  4) Реф-код при регистрации принимается только действующий партнёрский.
-
--- ---------------------------------------------------------------------------
--- Ставки (одна строка)
--- ---------------------------------------------------------------------------
 create table if not exists public.partner_settings (
   id           boolean primary key default true check (id),
   signup_cents int not null default 7 check (signup_cents >= 0),
@@ -24,14 +10,9 @@ revoke insert, update, delete on public.partner_settings from authenticated, ano
 drop policy if exists "partner_settings_read" on public.partner_settings;
 create policy "partner_settings_read" on public.partner_settings for select using (true);
 
--- с какого момента аккаунт — партнёр: регистрации ДО этого момента ему не засчитываются
 alter table public.profiles add column if not exists partner_since bigint;
 update public.profiles set partner_since = 0 where is_partner and partner_since is null;
 
--- ---------------------------------------------------------------------------
--- Журнал начислений. Одна запись на приглашённого и вид (signup / pro) — дважды не начислить.
--- referred_id при удалении аккаунта приглашённого обнуляется, а начисление остаётся.
--- ---------------------------------------------------------------------------
 create table if not exists public.partner_ledger (
   id          bigint generated always as identity primary key,
   partner_id  uuid not null references public.profiles(id) on delete cascade,
@@ -41,7 +22,6 @@ create table if not exists public.partner_ledger (
   created_at  bigint not null,
   unique (referred_id, kind)
 );
--- 'adjust' — корректировка (при самостоятельном завершении партнёрства остаток меньше минимума сгорает)
 alter table public.partner_ledger drop constraint if exists partner_ledger_kind_check;
 alter table public.partner_ledger add constraint partner_ledger_kind_check check (kind in ('signup', 'pro', 'adjust'));
 create index if not exists partner_ledger_partner_idx on public.partner_ledger (partner_id);
@@ -52,10 +32,8 @@ create policy "partner_ledger_self_read" on public.partner_ledger for select usi
 drop policy if exists "partner_ledger_admin_read" on public.partner_ledger;
 create policy "partner_ledger_admin_read" on public.partner_ledger for select using (public.is_admin());
 
--- заявка на вывод может сразу закрывать партнёрство
 alter table public.partner_payouts add column if not exists closes_partnership boolean not null default false;
 
--- Перенос уже накопленного по старой формуле (регистрации × ставка) — один раз, по ставкам v1 (0.07 / 1.00)
 insert into public.partner_ledger (partner_id, referred_id, kind, cents, created_at)
 select pa.id, p.id, 'signup', 7, (extract(epoch from now()) * 1000)::bigint
 from public.profiles pa
@@ -71,10 +49,6 @@ join auth.users u on u.id = p.id
 where pa.is_partner and u.email_confirmed_at is not null and p.paddle_subscription_id is not null
 on conflict (referred_id, kind) do nothing;
 
--- ---------------------------------------------------------------------------
--- Начислить новые подтверждённые регистрации/подписки партнёру по ТЕКУЩЕЙ ставке.
--- Если у партнёра висит заявка «вывести и завершить» — ничего не начисляем (новое сгорает).
--- ---------------------------------------------------------------------------
 create or replace function public.partner_sync(p_partner uuid)
 returns void
 language plpgsql security definer set search_path = public
@@ -104,7 +78,6 @@ end;
 $$;
 revoke all on function public.partner_sync(uuid) from public, anon, authenticated;
 
--- Закончить партнёрство (внутренняя): снимает флаг; Pro остаётся только при живой подписке Paddle
 create or replace function public.partner_end(p_user uuid)
 returns void
 language sql security definer set search_path = public
@@ -116,9 +89,6 @@ as $$
 $$;
 revoke all on function public.partner_end(uuid) from public, anon, authenticated;
 
--- ---------------------------------------------------------------------------
--- Статистика партнёра (с синхронизацией). Теперь volatile — пишет в журнал.
--- ---------------------------------------------------------------------------
 drop function if exists public.partner_stats();
 create or replace function public.partner_stats()
 returns table (
@@ -150,7 +120,6 @@ begin
 end;
 $$;
 
--- Заявка на вывод. p_close = true — «вывести и завершить партнёрство» (закроется после выплаты)
 drop function if exists public.partner_request_payout(text);
 create or replace function public.partner_request_payout(p_contact text, p_close boolean default false)
 returns int
@@ -172,8 +141,6 @@ begin
 end;
 $$;
 
--- Завершить партнёрство сразу. Нельзя, если накоплено на вывод (≥ 50 €) — тогда «вывести и завершить»,
--- чтобы деньги не сгорели по ошибке; нельзя и пока висит заявка «вывести и завершить».
 create or replace function public.partner_quit()
 returns void
 language plpgsql security definer set search_path = public
@@ -185,7 +152,6 @@ begin
   select * into s from public.partner_stats();
   if s.closing then raise exception 'already_closing'; end if;
   if s.available_cents >= 5000 then raise exception 'has_balance'; end if;
-  -- остаток меньше минимума сгорает (чтобы не вернулся, если человека когда-нибудь снова сделают партнёром)
   if s.available_cents > 0 then
     insert into public.partner_ledger (partner_id, referred_id, kind, cents, created_at)
     values (auth.uid(), null, 'adjust', -s.available_cents, (extract(epoch from now()) * 1000)::bigint);
@@ -194,9 +160,6 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------------------
--- Админ
--- ---------------------------------------------------------------------------
 drop function if exists public.admin_referral_stats();
 create or replace function public.admin_referral_stats()
 returns table (code text, total int, confirmed int, pro int, earned_cents int)
@@ -220,7 +183,6 @@ begin
 end;
 $$;
 
--- Менять цены. Перед сменой всё накопленное по старым ставкам фиксируется в журнале.
 create or replace function public.admin_set_rates(p_signup_cents int, p_pro_cents int)
 returns void
 language plpgsql security definer set search_path = public
@@ -258,7 +220,6 @@ exception when unique_violation then
 end;
 $$;
 
--- Отметить выплаченным. Если заявка закрывала партнёрство — оно заканчивается именно сейчас.
 create or replace function public.admin_mark_payout_paid(p_id uuid)
 returns void
 language plpgsql security definer set search_path = public
@@ -273,9 +234,6 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------------------
--- Публично: есть ли такой партнёрский код (форма регистрации) — и рефка в профиль только валидная
--- ---------------------------------------------------------------------------
 create or replace function public.partner_code_exists(p_code text)
 returns boolean
 language sql security definer set search_path = public stable
@@ -291,7 +249,6 @@ as $$
 declare v_ref text;
 begin
   v_ref := nullif(left(lower(regexp_replace(coalesce(new.raw_user_meta_data->>'ref', ''), '[^a-zA-Z0-9_-]', '', 'g')), 32), '');
-  -- код сохраняем, только если это действующий партнёр; чужое/устаревшее значение молча отбрасываем
   if v_ref is not null and not exists (select 1 from public.profiles where is_partner and partner_code = v_ref) then v_ref := null; end if;
   insert into public.profiles (id, email, name, consent_terms_at, consent_terms_version, consent_marketing, consent_marketing_at, created_at, referred_by)
   values (
@@ -308,7 +265,6 @@ begin
 end;
 $$;
 
--- права
 revoke all on function public.partner_stats() from public, anon;
 revoke all on function public.partner_request_payout(text, boolean) from public, anon;
 revoke all on function public.partner_quit() from public, anon;
@@ -324,5 +280,4 @@ grant execute on function public.admin_set_rates(int, int) to authenticated;
 grant execute on function public.admin_set_partner(uuid, text) to authenticated;
 grant execute on function public.admin_mark_payout_paid(uuid) to authenticated;
 
--- partner_earned_cents из v1 больше не нужна
 drop function if exists public.partner_earned_cents(int, int);

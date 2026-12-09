@@ -1,9 +1,5 @@
 import { boundsRadius, Quad } from './blockModel';
 
-/**
- * Минимальный WebGL-просмотрщик: ортографическая камера, вращение мышью, текстуры без сглаживания
- * (nearest — пиксели остаются чёткими, как в игре), отсечение прозрачных пикселей.
- */
 export interface TexData { w: number; h: number; data: Uint8ClampedArray }
 
 const VS = `
@@ -69,7 +65,6 @@ export class Viewer3D {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0, 0, 0, 0);
 
-    // вращение мышью / пальцем
     let lx = 0, ly = 0;
     const down = (e: PointerEvent) => { this.dragging = true; this.spin = false; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); };
     const move = (e: PointerEvent) => {
@@ -104,7 +99,6 @@ export class Viewer3D {
 
   private dirty = true;
 
-  /** Заменить геометрию. Текстуры загружаются отдельно (setTexture) по id из Quad.tex */
   setQuads(quads: Quad[]) {
     const gl = this.gl;
     for (const g of this.groups) gl.deleteBuffer(g.buf);
@@ -161,7 +155,6 @@ export class Viewer3D {
       const t = this.textures.get(g.tex);
       if (!t) continue;
       gl.bindTexture(gl.TEXTURE_2D, t.t);
-      // у анимированных текстур (лента кадров) показываем первый кадр
       gl.uniform2f(this.loc.u_uvScale as WebGLUniformLocation, 1, t.h > t.w ? t.w / t.h : 1);
       gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
       const pos = this.loc.a_pos as number, uv = this.loc.a_uv as number, col = this.loc.a_col as number;

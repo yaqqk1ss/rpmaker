@@ -10,15 +10,12 @@ import { useT } from '../../i18n';
 type Mode = 'model' | 'tile' | 'flat';
 
 interface Props {
-  /** Текстуры пака (путь → data-URL): модели берут оттуда уже перерисованные соседние текстуры */
   textures: Record<string, { data: string; updatedAt: number }>;
   catalog: BaseCatalog | null;
 }
 
-/** Базы моделей по версии — разбор JSON и индекс «текстура → модель» строятся один раз */
 const dbCache = new Map<string, ModelDB>();
 
-/** Живое превью: настоящая 3D-модель (блок, предмет, броня, скин), плитка 3×3 или плоско */
 export function Preview({ textures, catalog }: Props) {
   const t = useT();
   const rawPixels = useEditor((s) => s.pixels);
@@ -33,12 +30,11 @@ export function Preview({ textures, catalog }: Props) {
   const kind: 'humanoid' | 'sprite' | 'block' | 'entity' | null = hk ? 'humanoid' : path?.startsWith('item/') ? 'sprite' : path?.startsWith('block/') ? 'block'
     : chest || family ? 'entity' : null;
   const isSky = !!path && path.startsWith('environment/');
-  // солнце и луна в игре рисуются добавлением света: чёрный фон картинки не виден (аналог режима screen)
   const additive = isSky && /\/(sun|moon)/.test(path!);
 
   const [mode, setMode] = useState<Mode>('model');
   const [glFailed, setGlFailed] = useState(false);
-  const [noGeo, setNoGeo] = useState<string | null>(null); // сущность без подходящей модели — показываем плоско
+  const [noGeo, setNoGeo] = useState<string | null>(null);
   const has3d = !!kind && !glFailed && noGeo !== path;
   const effective: Mode = !has3d && mode === 'model' ? 'flat' : mode;
 
@@ -53,12 +49,10 @@ export function Preview({ textures, catalog }: Props) {
   latest.current = pixels;
   const texCache = useRef(new Map<string, Promise<Pixels | null>>());
 
-  /* ---------- Плоский режим и плитка 3×3 ---------- */
   useEffect(() => {
     if (!pixels) return;
     const t = tileRef.current;
     if (!t) return;
-    // для анимированных (высоких) текстур берём первый кадр
     const fw = pixels.w, fh = Math.min(pixels.h, pixels.w);
     const img = new ImageData(new Uint8ClampedArray(pixels.data.slice(0, fw * fh * 4)), fw, fh);
     const n = effective === 'tile' ? 3 : 1;
@@ -67,7 +61,6 @@ export function Preview({ textures, catalog }: Props) {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) ctx.putImageData(img, x * fw, y * fh);
   }, [pixels, rev, effective]);
 
-  /* ---------- WebGL-просмотрщик ---------- */
   const show3d = effective === 'model' && has3d;
   useEffect(() => {
     if (!show3d || !canvasRef.current) return;
@@ -77,7 +70,6 @@ export function Preview({ textures, catalog }: Props) {
     return () => { v.dispose(); setViewer(null); };
   }, [show3d]);
 
-  /* ---------- Модели блоков: подгружаем один раз на версию ---------- */
   const version = catalog?.version;
   const wantModels = kind === 'block' && catalog?.kind === 'vanilla' && !!version;
   useEffect(() => {
@@ -97,7 +89,6 @@ export function Preview({ textures, catalog }: Props) {
     return () => { alive = false; };
   }, [wantModels, version]);
 
-  /** Картинка текстуры по id модели ('block/anvil_top'): сначала из пака, потом оригинал из игры */
   const loadTex = (id: string): Promise<Pixels | null> => {
     const key = id + '.png';
     const mine = texRef.current[key];
@@ -114,7 +105,6 @@ export function Preview({ textures, catalog }: Props) {
     return p;
   };
 
-  /* ---------- Сборка сцены при смене текстуры/модели ---------- */
   const texId = path ? path.replace(/\.png$/, '') : '';
   const blockModel = useMemo(() => (kind === 'block' && db && path ? db.modelForBlockTexture(path) : null), [kind, db, path]);
   useEffect(() => {
@@ -123,7 +113,6 @@ export function Preview({ textures, catalog }: Props) {
     const live = latest.current;
     let quads: Quad[] = [];
     if (kind === 'entity') {
-      // геометрия мобов подгружается из образцов Mojang; пока её нет — пустая сцена
       viewer.setQuads([]);
       setModelsState('loading');
       (chest ? Promise.resolve(chestGeo()) : resolveGeo(path, live.w, live.h)).then((geo) => {
@@ -154,16 +143,14 @@ export function Preview({ textures, catalog }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer, path, kind, blockModel, db, family, chest]);
 
-  /* ---------- Правки на холсте — сразу в 3D ---------- */
   const frame = useRef(0);
   useEffect(() => {
     if (!viewer || !kind || !pixels) return;
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       const id = kind === 'humanoid' || kind === 'entity' ? 'self' : texId;
-      if (kind === 'sprite') viewer.setQuads(spriteQuads(texId, pixels)); // контур с толщиной зависит от рисунка
+      if (kind === 'sprite') viewer.setQuads(spriteQuads(texId, pixels));
       viewer.setTexture(id, pixels);
-      // та же текстура может быть обёрткой «self» и id — у блока всегда id
     });
     return () => cancelAnimationFrame(frame.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps

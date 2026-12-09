@@ -1,7 +1,6 @@
 .editor { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .grow { flex: 1; }
 
-/* Верх */
 .ed-top {
   display: flex; align-items: center; gap: 18px; height: 58px; padding: 0 16px; flex: none;
   background: var(--bg-2); box-shadow: inset 0 -2px 0 var(--line);
@@ -14,7 +13,6 @@
 
 .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px 1fr 310px; }
 
-/* Слева */
 .ed-left { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); box-shadow: inset -2px 0 0 var(--line); }
 .ed-left-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px; }
 .ed-left-head h3 { font-size: 19px; }
@@ -51,7 +49,6 @@
 .ed-left-empty svg { width: 34px; height: 34px; color: var(--text-faint); }
 .ed-left-empty p { font-size: 13.5px; }
 
-/* Центр */
 .ed-center { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ed-tools {
   position: absolute; left: 14px; top: 50%; translate: 0 -50%; z-index: 5;
@@ -96,7 +93,6 @@
 .ed-chipbtn:hover { color: var(--text); background: var(--surface-2); }
 .ed-chipbtn.on { color: var(--text); box-shadow: inset 0 0 0 2px var(--lapis); background: rgba(91, 124, 255, 0.14); }
 .ed-chipbtn svg { width: 16px; height: 16px; }
-/* Замена цвета */
 .ed-replace { gap: 8px; flex-wrap: wrap; }
 .ed-rswatch { position: relative; width: 28px; height: 28px; flex: none; display: block; box-shadow: 0 0 0 2px var(--line); }
 .ed-rswatch b { position: absolute; inset: 0; }
@@ -144,7 +140,6 @@
 .ed-quick-item:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 2px var(--grass); }
 .ed-quick-item span:last-child { font-size: 13px; text-transform: capitalize; }
 
-/* Справа */
 .ed-right { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); box-shadow: inset 2px 0 0 var(--line); }
 .ed-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px; padding: 4px; background: var(--bg); box-shadow: inset 0 0 0 2px var(--line); }
 .ed-tabs button {
@@ -157,7 +152,6 @@
 .ed-tab-bg { position: absolute; inset: 0; background: var(--surface-3); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.3), inset 3px 3px 0 rgba(255, 255, 255, 0.1); }
 .ed-right-body { flex: 1; overflow-y: auto; padding: 0 14px 18px; }
 
-/* Палитра */
 .palette { display: flex; flex-direction: column; gap: 16px; }
 .pal-current { display: flex; gap: 14px; align-items: flex-start; }
 .pal-pair { position: relative; width: 84px; height: 84px; flex: none; }
@@ -186,7 +180,6 @@
 .swatch.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--grass); }
 .pal-hint { font-size: 12px; margin: 0; line-height: 1.7; }
 
-/* Превью */
 .preview { margin-bottom: 18px; padding: 12px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
 .preview-head { display: flex; align-items: center; justify-content: space-between; }
 .preview-head .pal-title { margin: 0; }
@@ -198,14 +191,12 @@
 .preview-gl { width: 100%; height: 190px; display: block; cursor: grab; touch-action: none; }
 .preview-gl:active { cursor: grabbing; }
 .preview-note { margin: 6px 0 0; font-size: 11.5px; text-align: center; }
-/* небо: градиент дня с горизонтом — на нём солнце, луна и облака читаются как в игре */
 .preview-stage.sky { background: linear-gradient(180deg, #79a6ff 0%, #a9c9ff 62%, #c9ddff 100%); box-shadow: inset 0 0 0 2px var(--line); }
 .preview-stage.sky .preview-flat { image-rendering: pixelated; }
 .preview-flat.screen { mix-blend-mode: screen; }
 .preview-flat { width: 120px; height: 120px; }
 .preview-flat.item { width: 96px; height: 96px; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.4)); }
 
-/* Настройки пака */
 .pack-panel { display: flex; flex-direction: column; gap: 18px; padding-top: 4px; }
 .icon-row { display: flex; gap: 12px; align-items: center; }
 .icon-box { width: 84px; height: 84px; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line); }
@@ -220,7 +211,6 @@
 .mc-row-text b { font-weight: 400; color: #fff; text-shadow: 2px 2px 0 #3a3a3a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-row-text span { color: #a8a8a8; text-shadow: 2px 2px 0 #2a2a2a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* Скриншоты пака */
 .shots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .shot-card { position: relative; aspect-ratio: 16 / 10; overflow: hidden; }
 .shot-open { position: absolute; inset: 0; border: 0; padding: 0; cursor: zoom-in; background: none; }
@@ -245,7 +235,6 @@
 .shot-add:hover { color: var(--text); border-color: var(--text-faint); }
 .shot-add svg { width: 18px; height: 18px; }
 
-/* Слои */
 .layers-panel { margin-bottom: 18px; }
 .layers-panel > .btn { margin-top: 4px; }
 .layer-list { display: flex; flex-direction: column; margin: 10px 0; box-shadow: inset 0 0 0 2px var(--line); }
@@ -264,7 +253,6 @@
 .layer-icobtn:disabled { opacity: 0.3; cursor: default; }
 .layer-icobtn svg { width: 15px; height: 15px; }
 
-/* Звуки */
 .sounds-panel.locked .sound-row { opacity: 0.6; }
 .sound-group { margin-top: 16px; }
 .sound-group h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); }
@@ -283,7 +271,6 @@
 .sound-edit { display: flex; flex-direction: column; gap: 14px; }
 .sound-edit input[type='range'] { width: 100%; }
 
-/* Волна со перетаскиваемой обрезкой */
 .waveform { display: flex; flex-direction: column; gap: 6px; user-select: none; }
 .waveform-strip {
   position: relative; height: 96px; margin: 14px 10px 0; background: var(--bg);
@@ -311,7 +298,6 @@
   box-shadow: inset 0 0 0 2px var(--line); font-size: 12.5px;
 }
 
-/* Модалка добавления */
 .addtex { display: grid; grid-template-columns: 190px 1fr; gap: 16px; height: min(60vh, 560px); }
 .addtex-cats { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .addtex-cats button {
@@ -345,14 +331,12 @@
   .ed-body { grid-template-columns: 230px 1fr 280px; }
 }
 
-/* Скачивание текстур */
 .dl-progress { width: min(420px, 100%); display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; font-size: 13.5px; color: var(--text-dim); }
 .dl-progress > span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .dl-progress svg { width: 16px; height: 16px; color: var(--grass); }
 .dl-bar { height: 10px; background: var(--bg-2); box-shadow: inset 0 0 0 2px var(--line); padding: 2px; }
 .dl-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--grass) 0 6px, var(--grass-lo) 6px 8px); transition: width 0.3s var(--ease-out); }
 
-/* Переключатель «в галерее» */
 .public-toggle {
   display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer;
   background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); transition: box-shadow var(--dur), background var(--dur);
@@ -369,7 +353,6 @@
 .public-text b svg { width: 15px; height: 15px; color: var(--lapis); }
 .public-text i { font-style: normal; font-size: 12.5px; color: var(--text-faint); }
 
-/* ---------- «Публичный» в шапке ---------- */
 .pub-switch {
   display: inline-flex; align-items: center; gap: 8px; flex: none; height: 32px; padding: 0 12px 0 6px;
   font: inherit; font-size: 13px; font-weight: 700; color: var(--text-dim); background: transparent; border: 0; cursor: pointer;

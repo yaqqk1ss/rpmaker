@@ -12,7 +12,6 @@ import { Waveform } from './Waveform';
 
 const GROUPS = ['ui', 'player', 'blocks', 'mobs', 'music'] as const;
 
-/** Звуки игры (Pro): заменить вшитый звук своим файлом, обрезать, настроить громкость и затухание */
 export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -49,7 +48,6 @@ export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void
 
   const [decoded, setDecoded] = useState<AudioBuffer | null>(null);
 
-  /* ---------- Прослушать текущий звук по наведению — чтобы понять, что сейчас реально используется ---------- */
   const hoverAudio = useRef<HTMLAudioElement | null>(null);
   const hoverToken = useRef(0);
   useEffect(() => () => hoverAudio.current?.pause(), []);
@@ -119,7 +117,6 @@ export function SoundsPanel({ pack, onNeedPro }: { pack: Pack; onNeedPro(): void
   );
 }
 
-/** Модалка редактирования: обрезка, громкость, плавное появление/затухание, прослушивание, сохранение в .ogg */
 function SoundEditModal({ pack, entry, buffer, onClose }: { pack: Pack; entry: SoundCatalogEntry; buffer: AudioBuffer | null; onClose(): void }) {
   const t = useT();
   const setSound = usePacks((s) => s.setSound);

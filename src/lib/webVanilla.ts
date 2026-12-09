@@ -2,13 +2,6 @@ import JSZip from 'jszip';
 import { get as idbGet, keys as idbKeys, set as idbSet } from 'idb-keyval';
 import type { Release, VanillaProgress, VanillaSource } from './platform';
 
-/*
- * Ванильные текстуры в браузере — тот же набор, что в приложении: официальный client.jar с серверов
- * Mojang (piston-meta/piston-data отдают CORS: *), как это делает electron/main.cjs. Из jar
- * оставляем только текстуры и version.json, кладём в IndexedDB — повторно версия не скачивается.
- * Звуки в вебе не качаем (они тянутся из отдельного индекса ассетов — это в приложении).
- */
-
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const TEX_PREFIX = 'assets/minecraft/textures/';
 const KEY = (id: string) => `rpm.vanilla.${id}`;
@@ -29,7 +22,6 @@ function getManifest() {
   return manifest;
 }
 
-/** Формат пака из version.json: [major, minor] или null (до 1.14 его нет) */
 function parsePackVersion(json: { pack_version?: number | { resource_major?: number; resource_minor?: number; resource?: number } }): [number, number] | null {
   const pv = json?.pack_version;
   if (pv == null) return null;
@@ -39,7 +31,6 @@ function parsePackVersion(json: { pack_version?: number | { resource_major?: num
   return null;
 }
 
-/** Скачать client.jar версии и проверить контрольную сумму. Общий для текстур и моделей (3D-превью). */
 export async function fetchJar(id: string, emit: (p: VanillaProgress) => void = () => {}): Promise<{ zip: JSZip; size: number }> {
   const entry = (await getManifest()).versions.find((v) => v.id === id);
   if (!entry) throw new Error('unknown-version');
@@ -71,14 +62,13 @@ export async function fetchJar(id: string, emit: (p: VanillaProgress) => void = 
 }
 
 const MODELS_PREFIX = 'assets/minecraft/models/';
-/** Модели блоков и предметов из jar: 'block/torch' → JSON. Нужны 3D-превью (см. lib/blockModel.ts) */
 export async function extractModels(zip: JSZip): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   for (const [name, f] of Object.entries(zip.files)) {
     if (f.dir || !name.startsWith(MODELS_PREFIX) || !name.endsWith('.json')) continue;
     const key = name.slice(MODELS_PREFIX.length, -5);
     if (!key.startsWith('block/') && !key.startsWith('item/')) continue;
-    try { out[key] = JSON.parse(await f.async('string')); } catch { /* битая модель — пропускаем */ }
+    try { out[key] = JSON.parse(await f.async('string')); } catch { }
   }
   return out;
 }
@@ -94,13 +84,12 @@ async function download(id: string): Promise<void> {
     if (f.dir) continue;
     if (name.startsWith(TEX_PREFIX) && name.endsWith('.png')) files[name.slice(TEX_PREFIX.length)] = await f.async('uint8array');
     else if (name === 'version.json') {
-      try { format = parsePackVersion(JSON.parse(await f.async('string'))); } catch { /* нет формата — не страшно */ }
+      try { format = parsePackVersion(JSON.parse(await f.async('string'))); } catch { }
     }
   }
-  // модели кладём рядом, чтобы 3D-превью не качало тот же jar второй раз
   await idbSet(MODELS_KEY(id), await extractModels(zip)).catch(() => {});
   const out: Entry = { format, files };
-  await idbSet(KEY(id), out).catch(() => {}); // кэш необязателен — не вышло, скачаем в следующий раз
+  await idbSet(KEY(id), out).catch(() => {});
   loaded.set(id, out);
   emit({ id, stage: 'done', received, total: client.size });
 }
@@ -150,7 +139,7 @@ export const webVanilla = {
     return bytes ? toDataURL(bytes) : null;
   },
   async readSound(): Promise<string | null> { return null; },
-  async openFolder(): Promise<void> { /* в браузере папки нет */ },
+  async openFolder(): Promise<void> { },
   onProgress(cb: (p: VanillaProgress) => void): () => void {
     listeners.add(cb);
     return () => { listeners.delete(cb); };

@@ -22,10 +22,8 @@ import './Profile.css';
 import './Gallery.css';
 
 const seenKey = (id: string) => `rpm.viewed.${id}`;
-/** Кэш страницы пака (IndexedDB) — показать данные мгновенно, пока грузится свежая версия */
 const packCacheKey = (id: string) => `rpm.pack.cache.${id}`;
 
-/** Страница самого пака — отдельная ссылка на него (её можно будет отправить другому игроку) */
 export function PackView() {
   const t = useT();
   const { id } = useParams();
@@ -47,7 +45,6 @@ export function PackView() {
   useEffect(() => {
     if (!id) return;
     setPack(undefined);
-    // закэшированные данные показываем сразу — но не позже свежих, если те успели раньше
     let freshLoaded = false;
     idbGet<GalleryPack | null>(packCacheKey(id)).then((cached) => { if (cached !== undefined && !freshLoaded) setPack(cached); }).catch(() => {});
     galleryApi.get(id, useAuth.getState().user?.id).then((fresh) => {
@@ -58,7 +55,6 @@ export function PackView() {
   }, [id]);
   useEffect(() => { if (user) usePacks.getState().load(user.id); }, [user]);
 
-  // просмотр страницы пака считается один раз за сессию приложения
   useEffect(() => {
     if (!id || !pack) return;
     if (sessionStorage.getItem(seenKey(id))) return;
@@ -79,7 +75,6 @@ export function PackView() {
     if (!canDownload) return setUpgrade(t('gallery.needPro'));
     if (await exportPack(asPack(pack), t('gallery.download'))) {
       toast(t('gallery.downloaded', { name: pack.name }));
-      // счётчик скачиваний — не ждём его, файл уже сохранён, тост уже показан
       setPack((p) => (p ? { ...p, downloads: p.downloads + 1 } : p));
       galleryApi.countDownload(pack.id).then(load);
     }
@@ -96,8 +91,6 @@ export function PackView() {
     if (!pack) return;
     if (!user) return needLogin();
     const prev = pack;
-    // звёзды и средний балл — сразу на экране, не дожидаясь ответа сервера (иначе пока идёт
-    // запрос — а запросы к БД у нас не быстрые — кажется, что клик не сработал секунд 5)
     const { avg, count } = prev.rating ?? { avg: 0, count: 0 };
     const wasMine = prev.mine ?? 0;
     const nextCount = count + (wasMine ? -1 : 0) + (stars ? 1 : 0);
@@ -106,9 +99,9 @@ export function PackView() {
     try {
       await galleryApi.rate(pack.id, user.id, stars);
       toast(stars ? t('rating.thanks') : t('rating.removed'));
-      load(); // тихо подтянуть точные цифры в фоне — кто-то ещё мог оценить тем временем
+      load();
     } catch {
-      setPack(prev); // сервер отклонил (например, свой пак) — откатываем превью
+      setPack(prev);
       toast(t('rating.ownPack'), 'err');
     }
   }

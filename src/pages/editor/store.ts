@@ -4,7 +4,6 @@ import { clonePixels, Pixels } from '../../lib/textures';
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade' | 'replace';
 export type RGBA = [number, number, number, number];
 
-/** Слой (Pro): несколько PNG друг над другом, рисуем на активном, итог — плоский композит */
 export interface Layer { id: string; name: string; pixels: Pixels; visible: boolean }
 
 interface EditorState {
@@ -17,7 +16,6 @@ interface EditorState {
   fillShapes: boolean;
   zoom: number;
   recent: string[];
-  /** Замена цвета: что заменяем (выбирается кликом по рисунку), допуск 0–100 %, сохранять ли полутона */
   replaceFrom: RGBA | null;
   replaceTol: number;
   replaceKeepShade: boolean;
@@ -25,15 +23,12 @@ interface EditorState {
   path: string | null;
   pixels: Pixels | null;
   original: Pixels | null;
-  /** растёт при каждом изменении пикселей — сигнал для перерисовки превью */
   rev: number;
   undoStack: Uint8ClampedArray[];
   redoStack: Uint8ClampedArray[];
 
-  /** Пусто или 1 элемент — обычный однослойный режим (как раньше). pixels === activeLayer.pixels */
   layers: Layer[];
   activeLayerId: string | null;
-  /** Режим перемещения активного слоя (Ctrl+T, как Free Transform в Фотошопе — тут только сдвиг) */
   moveActive: boolean;
 
   set(p: Partial<EditorState>): void;
@@ -45,27 +40,19 @@ interface EditorState {
   redo(): boolean;
   replace(p: Pixels): void;
   pushRecent(hex: string): void;
-  /** Заменить цвет replaceFrom на to по всей активной текстуре. Возвращает число изменённых пикселей */
   applyReplace(to: RGBA): number;
-  /** Увеличить/уменьшить содержимое активного слоя вокруг центра, не меняя размер холста
-   *  (Photoshop-style scale) — то, что вышло за край, обрезается, освободившееся место прозрачно */
   scaleActive(factor: number): void;
-  /** true — холст пришлось обрезать до MAX_LAYER_DIM (картинка была огромной) */
   addLayer(name: string, pixels: Pixels): boolean;
   removeLayer(id: string): void;
   moveLayer(id: string, dir: 'up' | 'down'): void;
   setActiveLayer(id: string): void;
   toggleLayerVisible(id: string): void;
-  /** Увеличение разрешения всей текстуры (кнопка HD) — апскейлит все слои разом, не только активный */
   upscaleAll(factor: number): void;
 }
 
 const MAX_HISTORY = 100;
 export const MAX_BRUSH_SIZE = 32;
-/** Нижняя граница зума — меньше 2 (12%) нужно для текстур, разросшихся до больших размеров */
 export const MIN_ZOOM = 0.25;
-/** Потолок стороны холста при добавлении/апскейле слоя — иначе случайно загруженное огромное
- *  фото (тысячи px) раздувает буфер до сотен МБ и валит рендер канваса */
 export const MAX_LAYER_DIM = 2048;
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -96,7 +83,6 @@ export const useEditor = create<EditorState>((set, get) => ({
   open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, rev: get().rev + 1 }),
   close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false }),
 
-  /** Запомнить состояние перед изменением (для отмены) */
   snapshot() {
     const { pixels, undoStack } = get();
     if (!pixels) return;
@@ -124,7 +110,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().touch();
     return true;
   },
-  /** Полная замена картинки активного слоя (загрузка PNG, апскейл) — история сбрасывается при смене размера */
   replace(p) {
     const cur = get().pixels;
     if (cur && cur.w === p.w && cur.h === p.h) { get().snapshot(); cur.data.set(p.data); get().touch(); return; }
@@ -157,9 +142,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ pixels: scaled, layers: nextLayers, rev: get().rev + 1 });
   },
 
-  /** Новый слой (Pro) поверх текущих. Если новая картинка больше — все остальные слои
-   *  растут ОДНИМ общим коэффициентом (без искажения пропорций), а не растягиванием
-   *  каждой стороны по отдельности. Итоговый размер ограничен MAX_LAYER_DIM. */
   addLayer(name, imgPixels) {
     const st = get();
     if (!st.pixels || !st.path) return false;
@@ -218,9 +200,6 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 }));
 
-/* ============================================================
-   Алгоритмы рисования
-   ============================================================ */
 export function idx(p: Pixels, x: number, y: number) { return (y * p.w + x) * 4; }
 export function inside(p: Pixels, x: number, y: number) { return x >= 0 && y >= 0 && x < p.w && y < p.h; }
 
@@ -229,10 +208,6 @@ export function setPx(p: Pixels, x: number, y: number, c: RGBA) {
   const i = idx(p, x, y);
   p.data[i] = c[0]; p.data[i + 1] = c[1]; p.data[i + 2] = c[2]; p.data[i + 3] = c[3];
 }
-/**
- * Рисование поверх: полупрозрачный цвет смешивается с пикселем под ним (source-over).
- * Непрозрачный цвет просто заменяет пиксель, полностью прозрачный — стирает.
- */
 export function blendPx(p: Pixels, x: number, y: number, c: RGBA) {
   if (!inside(p, x, y)) return;
   if (c[3] >= 255 || c[3] === 0) { setPx(p, x, y, c); return; }
@@ -248,7 +223,6 @@ export function getPx(p: Pixels, x: number, y: number): RGBA {
   return [p.data[i], p.data[i + 1], p.data[i + 2], p.data[i + 3]];
 }
 
-/** Точки линии (Брезенхэм) */
 export function linePoints(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   const pts: [number, number][] = [];
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
@@ -273,7 +247,6 @@ export function rectPoints(x0: number, y0: number, x1: number, y1: number, fille
   return pts;
 }
 
-/** Квадратная кисть размера size вокруг точки */
 export function brush(x: number, y: number, size: number): [number, number][] {
   const out: [number, number][] = [];
   const o = Math.floor((size - 1) / 2);
@@ -286,7 +259,7 @@ export function floodFill(p: Pixels, x: number, y: number, c: RGBA) {
   const target = getPx(p, x, y);
   if (target.every((v, i) => v === c[i])) return;
   const same = (i: number) => p.data[i] === target[0] && p.data[i + 1] === target[1] && p.data[i + 2] === target[2] && p.data[i + 3] === target[3];
-  const seen = new Uint8Array(p.w * p.h); // после смешивания пиксель может остаться «таким же»
+  const seen = new Uint8Array(p.w * p.h);
   const stack: [number, number][] = [[x, y]];
   while (stack.length) {
     const [cx, cy] = stack.pop()!;
@@ -297,7 +270,6 @@ export function floodFill(p: Pixels, x: number, y: number, c: RGBA) {
   }
 }
 
-/** Осветлить (amount > 0) или затемнить пиксель, сохраняя прозрачность */
 export function shadePx(p: Pixels, x: number, y: number, amount: number) {
   if (!inside(p, x, y)) return;
   const i = idx(p, x, y);
@@ -308,8 +280,6 @@ export function shadePx(p: Pixels, x: number, y: number, amount: number) {
   }
 }
 
-/** Индексы (в пикселях) всех непрозрачных пикселей, чей цвет близок к from. tol — процент 0–100 от
- *  максимального расстояния в RGB; 0 — только точное совпадение */
 export function matchColor(p: Pixels, from: RGBA, tol: number): number[] {
   const out: number[] = [];
   const max = Math.sqrt(3) * 255;
@@ -324,8 +294,6 @@ export function matchColor(p: Pixels, from: RGBA, tol: number): number[] {
   return out;
 }
 
-/** Перекрасить найденные пиксели. keepShade — сохранить разницу между оттенками (светлее/темнее
- *  исходного цвета), чтобы текстура не превратилась в плоское пятно; альфа пикселя сохраняется */
 export function replacePixels(p: Pixels, hits: number[], from: RGBA, to: RGBA, keepShade: boolean) {
   const k = to[3] / 255;
   for (const i of hits) {
@@ -348,7 +316,6 @@ export function upscale(p: Pixels, factor: number): Pixels {
   return out;
 }
 
-/** Масштабирование к произвольному размеру ближайшим соседом — чёткие края, без блюра (для слоёв разных размеров) */
 export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
   if (p.w === w && p.h === h) return clonePixels(p);
   const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
@@ -361,8 +328,6 @@ export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
   return out;
 }
 
-/** Сдвиг содержимого на (dx, dy) пикселей в тех же границах холста (Ctrl+T) — без ресэмплинга,
- *  поэтому повторные сдвиги не портят качество; то, что выходит за край, обрезается */
 export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
   const out: Pixels = { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data.length) };
   for (let y = 0; y < p.h; y++) {
@@ -379,8 +344,6 @@ export function shiftPixels(p: Pixels, dx: number, dy: number): Pixels {
 }
 
 export interface Bounds { x0: number; y0: number; x1: number; y1: number }
-/** Прямоугольник непрозрачных пикселей слоя (x1/y1 не включая, как w/h) — используется для
- *  примагничивания при перемещении; null, если слой полностью прозрачный */
 export function opaqueBounds(p: Pixels): Bounds | null {
   let x0 = p.w, y0 = p.h, x1 = -1, y1 = -1;
   for (let y = 0; y < p.h; y++) {
@@ -395,11 +358,6 @@ export function opaqueBounds(p: Pixels): Bounds | null {
   return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
 }
 
-/** Увеличение/уменьшение содержимого вокруг произвольной точки (ax, ay) БЕЗ изменения размера
- *  холста (factor>1 — крупнее, <1 — мельче), с отдельным коэффициентом по X и Y — так угол можно
- *  тянуть свободно, как Free Transform в Фотошопе. То, что выходит за край, обрезается, освободившееся
- *  место прозрачно. Берём пиксель результата и ищем, откуда он взялся в исходнике (обратное
- *  отображение), поэтому при уменьшении нет дыр, а при увеличении — честный ближайший сосед, без блюра. */
 export function scalePixelsFrom(p: Pixels, factorX: number, factorY: number, ax: number, ay: number): Pixels {
   const out: Pixels = { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data.length) };
   if (factorX <= 0 || factorY <= 0) return out;
@@ -416,17 +374,10 @@ export function scalePixelsFrom(p: Pixels, factorX: number, factorY: number, ax:
   return out;
 }
 
-/** Масштаб вокруг центра холста — частный случай scalePixelsFrom для кнопок +/- на тулбаре. */
 export function scalePixels(p: Pixels, factor: number): Pixels {
   return scalePixelsFrom(p, factor, factor, p.w / 2, p.h / 2);
 }
 
-/**
- * Плоский композит видимых слоёв снизу вверх — то, что реально сохраняется в пак.
- * Не переиспользует blendPx: у неё полностью прозрачный цвет = «стереть» (нужно для
- * ластика при рисовании), а тут прозрачный пиксель слоя должен быть прозрачным для
- * нижних слоёв, а не стирать их.
- */
 export function compositeLayers(layers: Layer[]): Pixels {
   const { w, h } = layers[0].pixels;
   const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
@@ -435,7 +386,7 @@ export function compositeLayers(layers: Layer[]): Pixels {
     const { data } = layer.pixels;
     for (let i = 0; i < out.data.length; i += 4) {
       const sa = data[i + 3];
-      if (!sa) continue; // прозрачный пиксель слоя — не трогаем то, что уже внизу
+      if (!sa) continue;
       if (sa >= 255) {
         out.data[i] = data[i]; out.data[i + 1] = data[i + 1]; out.data[i + 2] = data[i + 2]; out.data[i + 3] = 255;
         continue;

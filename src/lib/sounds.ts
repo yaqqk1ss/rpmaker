@@ -1,22 +1,17 @@
 import oggWasmUrl from 'wasm-media-encoders/wasm/ogg.wasm?url';
 import { bridge } from './platform';
 
-/** Декодирует аудиофайл (любой формат, который понимает браузер) в PCM-буфер */
 export async function decodeAudio(bytes: ArrayBuffer): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, 1, 44100);
   return ctx.decodeAudioData(bytes.slice(0));
 }
 
-// WASM грузится и компилируется только тогда, когда реально нужен — не при каждом открытии
-// приложения. Файл лежит рядом со сборкой и запрашивается с того же origin (fetch 'self'),
-// поэтому для компиляции WASM хватает 'wasm-unsafe-eval' в CSP — без общего 'unsafe-eval'.
 let oggModule: Promise<WebAssembly.Module> | null = null;
 function loadOggModule(): Promise<WebAssembly.Module> {
   if (!oggModule) oggModule = fetch(oggWasmUrl).then((r) => r.arrayBuffer()).then((b) => WebAssembly.compile(b));
   return oggModule;
 }
 
-/** Кодирует PCM-буфер в Ogg Vorbis — единственный формат звуков, который понимает Minecraft */
 export async function encodeOgg(buffer: AudioBuffer, vbrQuality = 3): Promise<Blob> {
   const { createEncoder } = await import('wasm-media-encoders');
   const encoder = await createEncoder('audio/ogg', await loadOggModule());
@@ -37,7 +32,6 @@ export async function encodeOgg(buffer: AudioBuffer, vbrQuality = 3): Promise<Bl
 
 export function bufferDuration(buf: AudioBuffer): number { return buf.length / buf.sampleRate; }
 
-/** Обрезка буфера до диапазона [startSec, endSec] */
 export function trimBuffer(buf: AudioBuffer, startSec: number, endSec: number): AudioBuffer {
   const start = Math.max(0, Math.min(buf.length, Math.floor(startSec * buf.sampleRate)));
   const end = Math.max(start + 1, Math.min(buf.length, Math.floor(endSec * buf.sampleRate)));
@@ -46,7 +40,6 @@ export function trimBuffer(buf: AudioBuffer, startSec: number, endSec: number): 
   return out;
 }
 
-/** Громкость и плавное появление/затухание по краям — простые эффекты для звука */
 export function applyEffects(buf: AudioBuffer, opts: { gain?: number; fadeIn?: number; fadeOut?: number }): AudioBuffer {
   const { gain = 1, fadeIn = 0, fadeOut = 0 } = opts;
   const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: buf.length, sampleRate: buf.sampleRate });
@@ -75,24 +68,8 @@ export function blobToDataURL(blob: Blob): Promise<string> {
   });
 }
 
-/**
- * Небольшой подобранный вручную список часто встречающихся звуков игры (не весь каталог
- * ванильных звуков — это отдельная большая система, которую мы сознательно не стали строить
- * в этом раунде). Путь — относительно assets/minecraft/sounds/.
- *
- * ВАЖНО: это РЕАЛЬНЫЕ пути файлов в игре (проверены по asset index Mojang для 1.16.5 и 1.21.4),
- * а не пути, угаданные по именам звуковых событий (sound events) из sounds.json — у многих
- * событий имя не совпадает с путём файла (осталось с дорефакторинга звуков в 1.9, напр.
- * "block.note_block.harp" физически лежит в note/harp.ogg, а не в block/note_block/harp.ogg),
- * а у многих звуков несколько пронумерованных вариантов (напр. crit1..3.ogg) — здесь просто
- * взят первый. Список путей продублирован в electron/main.cjs (SOUND_CATALOG_PATHS) для
- * докачки через asset index — держать оба списка синхронизированными при изменении.
- */
-/** Ванильный .ogg по пути — тот же звук, что реально играет в игре (кэшируется, нужен Electron) */
 const vanillaSoundCache = new Map<string, Promise<string | null>>();
 export function readVanillaSound(version: string, path: string): Promise<string | null> {
-  // bridge.vanilla.readSound появился позже остальных методов — в старой (ещё не пересобранной)
-  // версии инсталлятора preload его не экспортирует, и вызов упал бы с TypeError
   if (!bridge || typeof bridge.vanilla.readSound !== 'function') return Promise.resolve(null);
   const key = `${version}:${path}`;
   if (!vanillaSoundCache.has(key)) {

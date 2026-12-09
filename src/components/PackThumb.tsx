@@ -1,10 +1,6 @@
 import { Pack } from '../lib/packs';
 import { LogoMark } from './Logo';
 
-/**
- * Превью пака в своём аккаунте: если сам загрузил скриншот — показываем его (вне зависимости
- * от статуса модерации, это же свой пак), иначе pack.png, иначе мозаика из текстур.
- */
 export function PackThumb({ pack, size = 'card' }: { pack: Pack; size?: 'card' | 'sm' }) {
   const tex = Object.values(pack.textures).slice(0, 9);
   const shot = pack.screenshots?.[0];

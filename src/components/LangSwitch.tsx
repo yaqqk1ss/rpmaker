@@ -4,7 +4,6 @@ import { Check, Globe } from 'lucide-react';
 import { LANGS, useLang, useT } from '../i18n';
 import './LangSwitch.css';
 
-/** Выбор языка интерфейса: UA / RU / EN */
 export function LangSwitch() {
   const { lang, setLang } = useLang();
   const t = useT();

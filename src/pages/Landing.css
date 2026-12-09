@@ -10,7 +10,6 @@
 .land-links a { color: var(--text-dim); text-decoration: none; font-weight: 600; font-size: 15px; transition: color var(--dur-fast); }
 .land-links a:hover { color: var(--text); }
 
-/* Hero */
 .hero {
   display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 24px;
   min-height: calc(100vh - var(--titlebar-h) - 72px); padding-bottom: 40px;
@@ -32,7 +31,6 @@
 .blink { width: 8px; height: 8px; background: var(--grass); animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
-/* Секции */
 .land-section { padding: 70px 0; }
 .sec-title { font-size: 34px; margin-bottom: 14px; }
 .sec-sub { margin: 0 0 32px; font-size: 16px; }
@@ -83,10 +81,7 @@
   .landing { padding: 0 18px; }
   .land-nav { margin: 0 -18px; padding: 0 18px; height: 60px; }
   .land-links { gap: 8px; }
-  /* Features/Pricing/Gallery — якоря той же страницы (кроме Gallery), на телефоне хватает скролла;
-     на панели остаются переключатель языка и основная кнопка (вход/профиль/скачать). */
   .land-links a { display: none; }
-  /* Узко: кнопке в шапке хватает иконки, подпись дублируется ниже в hero-cta */
   .land-links > .btn { padding: 0 10px; font-size: 0; gap: 0; }
 
   .hero { min-height: auto; grid-template-columns: 1fr; padding-top: 18px; padding-bottom: 32px; gap: 28px; }

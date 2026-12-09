@@ -15,16 +15,11 @@ import { useT } from '../i18n';
 import '../pages/Profile.css';
 import '../pages/Gallery.css';
 
-/** Запись галереи в виде пака — для превью и экспорта */
 export const asPack = (g: GalleryPack): Pack => ({
   id: g.id, ownerId: g.ownerId, name: g.name, description: g.description, version: g.version, icon: g.icon,
   textures: g.textures, sounds: g.sounds, extra: g.extra, createdAt: g.publishedAt, updatedAt: g.updatedAt,
 });
 
-/**
- * Публичное превью пака: одобренный модератором скриншот автора, иначе — свой собственный рендер
- * (иконка пака/мозаика из текстур, как PackThumb в профиле), а не голая заглушка "нет превью".
- */
 export function GalleryThumb({ g, size = 'card' }: { g: GalleryPack; size?: 'card' | 'sm' }) {
   const shot = previewShot(g);
   return shot
@@ -36,8 +31,6 @@ export function GalleryThumb({ g, size = 'card' }: { g: GalleryPack; size?: 'car
     : <PackThumb pack={asPack(g)} size={size} />;
 }
 
-/** Заглушка карточек на время первой загрузки (нет ни кэша, ни ответа сервера) — чтобы
- *  не выглядело так, будто список пуст, пока он на самом деле просто грузится 5-6 секунд */
 export function PackCardSkeletons({ n = 6 }: { n?: number }) {
   return (
     <div className="packs-grid">
@@ -48,16 +41,11 @@ export function PackCardSkeletons({ n = 6 }: { n?: number }) {
 
 interface Props {
   items: GalleryPack[] | null;
-  /** перезагрузить список (после скачивания/сохранения) */
   reload(): void;
   showAuthor?: boolean;
   empty?: React.ReactNode;
 }
 
-/**
- * Сетка паков галереи: просмотр открывает отдельную страницу пака (там же считаются просмотры
- * и ставятся оценки), а здесь — только скачивание (Pro) и сохранение в библиотеку (Pro).
- */
 export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -65,8 +53,6 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
   const myPacks = usePacks((s) => s.packs);
   const [auth, setAuth] = useState(false);
   const [upgrade, setUpgrade] = useState<string | null>(null);
-  // id паков, для которых сейчас летит запрос — защита от повторных кликов,
-  // пока скачивание/сохранение ещё не завершилось (см. дубли паков из EditorStart)
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const setPackBusy = (id: string, v: boolean) => setBusy((s) => {
     const n = new Set(s);
@@ -74,7 +60,6 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
     return n;
   });
 
-  // страница доступна и без входа — свою библиотеку подгружаем сами
   useEffect(() => { if (user) usePacks.getState().load(user.id); }, [user]);
   const inLib = (g: GalleryPack) => myPacks.some((p) => p.origin?.id === g.id);
   const own = (g: GalleryPack) => g.ownerId === user?.id;
@@ -90,7 +75,6 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
     try {
       if (await exportPack(asPack(g), t('gallery.download'))) {
         toast(t('gallery.downloaded', { name: g.name }));
-        // счётчик скачиваний — в фоне, не держим кнопку с крутилкой ради него
         galleryApi.countDownload(g.id).then(reload);
       }
     } finally { setPackBusy(g.id, false); }

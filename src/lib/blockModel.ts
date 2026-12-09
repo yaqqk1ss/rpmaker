@@ -1,17 +1,9 @@
-/**
- * Геометрия для 3D-превью: настоящие модели блоков Minecraft (JSON из client.jar), плоские предметы
- * с толщиной, как в руке, и «человечек» для брони и скинов. Всё сводится к списку четырёхугольников
- * (Quad), который рисует gl3d.ts.
- */
 export type Vec3 = [number, number, number];
 
-/** Четырёхугольник в нормированных координатах (блок 1×1×1, центр в нуле). uv — по часовой от левого верхнего. */
 export interface Quad {
   p: [Vec3, Vec3, Vec3, Vec3];
   uv: [number, number][];
-  /** id текстуры в модели: 'block/anvil_top', у брони/скина — 'self' */
   tex: string;
-  /** множитель освещения грани (как в игре: сверху светлее, снизу темнее) */
   shade: number;
   tint?: [number, number, number];
 }
@@ -29,7 +21,6 @@ export interface ResolvedModel { elements: Element[]; textures: Record<string, s
 
 const clean = (s: string) => s.replace(/^minecraft:/, '');
 
-/* ---------- Разбор моделей ---------- */
 export class ModelDB {
   private cache = new Map<string, ResolvedModel | null>();
   private usage?: Map<string, string[]>;
@@ -58,14 +49,12 @@ export class ModelDB {
     };
   }
 
-  /** '#side' → 'block/anvil'; null, если ссылка не раскрылась до настоящей текстуры */
   static texId(textures: Record<string, string>, ref: string): string | null {
     let cur = ref;
     for (let i = 0; i < 10 && cur?.startsWith('#'); i++) cur = textures[cur.slice(1)];
     return cur && !cur.startsWith('#') ? clean(cur) : null;
   }
 
-  /** Все модели block/*, которые используют эту текстуру (для файлов вроде anvil_top или oak_log_top) */
   modelsUsing(tex: string): string[] {
     if (!this.usage) {
       this.usage = new Map();
@@ -84,7 +73,6 @@ export class ModelDB {
     return this.usage.get(tex) ?? [];
   }
 
-  /** Какая модель показывает текстуру block/X: сначала одноимённая, потом без суффикса, потом поиск по использованию */
   modelForBlockTexture(path: string): string | null {
     const tex = path.replace(/\.png$/, '');
     const base = tex.replace(/^block\//, '');
@@ -113,7 +101,6 @@ function score(name: string, stem: string): number {
   return 3;
 }
 
-/* ---------- Цвета биомов по умолчанию (трава, листва, вода) ---------- */
 function tintFor(tex: string): [number, number, number] {
   const hex = /grass|fern|sugar_cane|bush/.test(tex) ? 0x91bd59
     : /leaves|vine/.test(tex) ? 0x77ab2f
@@ -123,7 +110,6 @@ function tintFor(tex: string): [number, number, number] {
   return [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 }
 
-/* ---------- Геометрия граней (как FaceInfo в игре): порядок вершин и разворачивание UV ---------- */
 const FACE_VERTS: Record<Dir, (f: Vec3, t: Vec3) => [Vec3, Vec3, Vec3, Vec3]> = {
   down: (f, t) => [[f[0], f[1], t[2]], [f[0], f[1], f[2]], [t[0], f[1], f[2]], [t[0], f[1], t[2]]],
   up: (f, t) => [[f[0], t[1], f[2]], [f[0], t[1], t[2]], [t[0], t[1], t[2]], [t[0], t[1], f[2]]],
@@ -151,12 +137,10 @@ function rotate(v: Vec3, axis: 'x' | 'y' | 'z', rad: number): Vec3 {
   return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]];
 }
 
-/** Освещение по направлению грани: сверху 1, снизу 0.5, север/юг 0.8, запад/восток 0.6 */
 export function shadeOf(n: Vec3): number {
   return n[1] * n[1] * (n[1] > 0 ? 1 : 0.5) + n[2] * n[2] * 0.8 + n[0] * n[0] * 0.6;
 }
 
-/** Геометрия блочной модели (elements → quads) */
 export function modelQuads(model: ResolvedModel): Quad[] {
   const out: Quad[] = [];
   for (const el of model.elements) {
@@ -197,7 +181,6 @@ export function modelQuads(model: ResolvedModel): Quad[] {
   return out;
 }
 
-/** Куб с одной текстурой на всех гранях — запасной вариант, если модели недоступны */
 export function cubeQuads(tex: string): Quad[] {
   return modelQuads({
     elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces: Object.fromEntries((['down', 'up', 'north', 'south', 'west', 'east'] as Dir[]).map((d) => [d, { texture: '#t' }])) }],
@@ -205,12 +188,11 @@ export function cubeQuads(tex: string): Quad[] {
   });
 }
 
-/* ---------- Предметы: плоская картинка с толщиной в 1 пиксель, как в руке ---------- */
 export interface SpriteData { w: number; h: number; data: Uint8ClampedArray }
 
 export function spriteQuads(tex: string, img: SpriteData): Quad[] {
-  const fw = img.w, fh = Math.min(img.h, img.w); // у анимированных берём первый кадр
-  const t = 0.5 / 16; // половина толщины
+  const fw = img.w, fh = Math.min(img.h, img.w);
+  const t = 0.5 / 16;
   const half = 0.5;
   const out: Quad[] = [];
   const front: Quad['p'] = [[-half, half, t], [-half, -half, t], [half, -half, t], [half, half, t]];
@@ -225,7 +207,6 @@ export function spriteQuads(tex: string, img: SpriteData): Quad[] {
   const py = (y: number) => half - (y / fh);
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
     if (!a(x, y)) continue;
-    // UV в центр пикселя — грань толщиной в пиксель красится ровно его цветом
     const u = (x + 0.5) / fw, v = ((y + 0.5) / fh) * vscale;
     const e = (p: Quad['p'], shade: number) => out.push({ p, uv: [[u, v], [u, v], [u, v], [u, v]], tex, shade });
     if (!a(x, y - 1)) e([[px(x), py(y), t], [px(x), py(y), -t], [px(x + 1), py(y), -t], [px(x + 1), py(y), t]], 1);
@@ -236,11 +217,8 @@ export function spriteQuads(tex: string, img: SpriteData): Quad[] {
   return out;
 }
 
-/* ---------- Человечек: броня и скины (раскладка «ящиков» как в игре) ---------- */
 interface BoxSpec {
-  /** границы в пикселях, y вверх, начало — центр между ступнями на земле */
   min: Vec3; max: Vec3;
-  /** смещение области текстуры (u, v) и размер ящика (w×h×d) в пикселях */
   uv: [number, number]; size: Vec3;
   mirror?: boolean;
   grow?: number;
@@ -258,7 +236,6 @@ function boxQuads(b: BoxSpec, texW: number, texH: number, tex: string): Quad[] {
     return [[l, t], [l, bt], [r, bt], [r, t]];
   };
   const m = !!b.mirror;
-  // области: правая сторона персонажа (−x), перед (+z), левая (+x), зад (−z)
   const rightReg: [number, number, number, number] = [u, v + d, d, h];
   const frontReg: [number, number, number, number] = [u + d, v + d, w, h];
   const leftReg: [number, number, number, number] = [u + d + w, v + d, d, h];
@@ -277,21 +254,19 @@ function boxQuads(b: BoxSpec, texW: number, texH: number, tex: string): Quad[] {
 
 export type HumanoidKind = 'armor-outer' | 'armor-inner' | 'skin' | 'skin-slim' | 'mob';
 
-/** Все части тела. Броня надевается с раздутием 1.0 (слой 1) и 0.5 (слой 2, поножи), как в игре. */
 export function humanoidQuads(kind: HumanoidKind, texW: number, texH: number, tex = 'self'): Quad[] {
   const out: Quad[] = [];
   const add = (b: BoxSpec) => out.push(...boxQuads(b, texW, texH, tex));
   const armor = kind === 'armor-outer' || kind === 'armor-inner';
   const grow = kind === 'armor-outer' ? 1 : kind === 'armor-inner' ? 0.5 : 0;
   const modern = texH >= 64 && (kind === 'skin' || kind === 'skin-slim');
-  const aw = kind === 'skin-slim' ? 3 : 4; // ширина руки
+  const aw = kind === 'skin-slim' ? 3 : 4;
   const G = (extra = 0) => grow + extra;
   const parts = !armor || kind === 'armor-outer';
 
   if (parts) add({ min: [-4, 24, -4], max: [4, 32, 4], uv: [0, 0], size: [8, 8, 8], grow: G() });
   add({ min: [-4, 12, -2], max: [4, 24, 2], uv: [16, 16], size: [8, 12, 4], grow: G() });
   if (parts) {
-    // правая рука: слева на экране (−x)
     add({ min: [-4 - aw, 12, -2], max: [-4, 24, 2], uv: [40, 16], size: [aw, 12, 4], grow: G() });
     add({ min: [4, 12, -2], max: [4 + aw, 24, 2], uv: modern ? [32, 48] : [40, 16], size: [aw, 12, 4], mirror: !modern, grow: G() });
   }
@@ -299,7 +274,6 @@ export function humanoidQuads(kind: HumanoidKind, texW: number, texH: number, te
   add({ min: [0, 0, -2], max: [4, 12, 2], uv: modern ? [16, 48] : [0, 16], size: [4, 12, 4], mirror: !modern, grow: G() });
 
   if (modern) {
-    // второй слой скина (шапка, куртка, рукава, штаны) — чуть крупнее основного
     add({ min: [-4, 24, -4], max: [4, 32, 4], uv: [32, 0], size: [8, 8, 8], grow: 0.5 });
     add({ min: [-4, 12, -2], max: [4, 24, 2], uv: [16, 32], size: [8, 12, 4], grow: 0.25 });
     add({ min: [-4 - aw, 12, -2], max: [-4, 24, 2], uv: [40, 32], size: [aw, 12, 4], grow: 0.25 });
@@ -310,7 +284,6 @@ export function humanoidQuads(kind: HumanoidKind, texW: number, texH: number, te
   return out;
 }
 
-/** Какой тип «человечка» у этого файла текстуры (null — не наш случай) */
 export function humanoidKind(path: string): HumanoidKind | null {
   if (/^entity\/equipment\/humanoid_leggings\//.test(path) || /^models\/armor\/.+_layer_2\.png$/.test(path)) return 'armor-inner';
   if (/^entity\/equipment\/humanoid\//.test(path) || /^models\/armor\/.+_layer_1\.png$/.test(path)) return 'armor-outer';

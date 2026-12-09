@@ -2,9 +2,6 @@ import { create } from 'zustand';
 import { vanilla, VanillaProgress } from './platform';
 import { cmpVersion, fromLegacyPath, rememberFormat } from './versions';
 
-/* ============================================================
-   Работа с пикселями
-   ============================================================ */
 export interface Pixels { w: number; h: number; data: Uint8ClampedArray }
 
 export function blank(w: number, h: number): Pixels {
@@ -31,7 +28,6 @@ export function loadPixels(src: string): Promise<Pixels> {
   });
 }
 
-/** Хэш именно пикселей (не PNG-кодировки): одинаковая картинка — одинаковый хэш */
 export function pixelHash(p: Pixels): string {
   let h = 0x811c9dc5 ^ p.w ^ (p.h << 16);
   for (let i = 0; i < p.data.length; i++) { h ^= p.data[i]; h = Math.imul(h, 0x01000193); }
@@ -48,7 +44,6 @@ export function pixelsToDataURL(p: Pixels): string {
   return c.toDataURL('image/png');
 }
 
-/** Масштабирование до size×size (nearest neighbour) — для pack.png */
 export function scaleDataURL(src: string, size: number): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -74,11 +69,6 @@ export function rgbaToHex(r: number, g: number, b: number): string {
   return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
-/* ============================================================
-   Демо-набор: оригинальные процедурные текстуры. Используется,
-   пока пользователь не положил ванильные файлы в папку vanilla/.
-   Пути совпадают с ванильными — экспорт заменит их в игре.
-   ============================================================ */
 function rng(seed: number) {
   return () => {
     seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
@@ -184,20 +174,14 @@ function readDemo(path: string): string | null {
   return demoCache.get(path)!;
 }
 
-/* ============================================================
-   Каталог базовых текстур для версии.
-   В exe текстуры версии скачиваются с серверов Mojang при первом обращении.
-   ============================================================ */
 export interface BaseCatalog {
   kind: 'vanilla' | 'demo';
-  /** Какая версия реально использована (может отличаться от запрошенной) */
   version: string;
   requested: string;
   paths: string[];
   error?: string;
 }
 
-/** Прогресс скачивания по версиям — для полосок загрузки в интерфейсе */
 export const useVanillaProgress = create<{ byId: Record<string, VanillaProgress> }>(() => ({ byId: {} }));
 vanilla.onProgress((p) => useVanillaProgress.setState((s) => ({ byId: { ...s.byId, [p.id]: p } })));
 
@@ -207,7 +191,6 @@ export function getCatalog(requested: string): Promise<BaseCatalog> {
   if (!catalogCache.has(requested)) {
     const p = buildCatalog(requested);
     catalogCache.set(requested, p);
-    // при ошибке не кэшируем — следующий заход попробует скачать снова
     p.then((c) => { if (c.error) catalogCache.delete(requested); });
   }
   return catalogCache.get(requested)!;
@@ -226,7 +209,6 @@ async function buildCatalog(requested: string): Promise<BaseCatalog> {
     return { kind: 'vanilla', version: requested, requested, paths: await listFor(requested) };
   }
   error = r.error ?? 'download';
-  // нет интернета — берём ближайшую уже скачанную версию
   const sources = await vanilla.versions();
   if (sources.length) {
     const chosen = [...sources].sort((a, b) => Math.abs(cmpVersion(a.id, requested)) - Math.abs(cmpVersion(b.id, requested)))[0];
@@ -249,14 +231,8 @@ export function readBase(cat: BaseCatalog, path: string): Promise<string | null>
   return readCache.get(key)!;
 }
 
-/** Демо-текстура по пути — для анимаций на главной */
 export function demoTexture(path: string): string | null { return readDemo(path); }
 
-/* ============================================================
-   Поиск текстур: кроме английских имён файлов понимает русские/украинские слова
-   («небо», «факел», «меч», «хмара»…) — раньше по ним не находилось ничего.
-   Ключ — начало слова (стем), значение — какие куски пути искать.
-   ============================================================ */
 const SEARCH_ALIASES: [string[], string[]][] = [
   [['sky', 'небо', 'неба', 'небес', 'weather', 'погод', 'celestial'], ['environment/']],
   [['sun', 'солнц', 'сонц', 'сонечк'], ['environment/sun', 'celestial/sun']],
@@ -325,13 +301,11 @@ const SEARCH_ALIASES: [string[], string[]][] = [
   [['skin', 'скин', 'скін'], ['entity/player']],
 ];
 
-/** Подходит ли текстура под поисковую строку (английское имя файла или русское/украинское слово) */
 export function matchesQuery(path: string, raw: string): boolean {
   const q = raw.trim().toLowerCase();
   if (!q) return true;
   const p = path.toLowerCase();
   if (p.includes(q.replace(/\s+/g, '_'))) return true;
-  // каждое слово запроса должно найтись: либо напрямую в пути, либо через словарь
   return q.split(/\s+/).every((tok) => {
     if (p.includes(tok)) return true;
     for (const [stems, frags] of SEARCH_ALIASES) {
@@ -345,12 +319,6 @@ export function matchesQuery(path: string, raw: string): boolean {
 
 export function categoryOf(path: string): string { return path.split('/')[0]; }
 
-/* ============================================================
-   Не все текстуры block/ — это полный куб (дверь, люк, наковальня…).
-   Показывать их как куб в превью неправильно: это вводит в заблуждение.
-   Список по ключевым словам в имени файла — так проще поддерживать,
-   чем перечислять все id блоков по отдельности.
-   ============================================================ */
 const NOT_CUBE = [
   'door', 'trapdoor', 'anvil', 'stairs', 'slab', 'fence', 'wall', 'bed', 'carpet',
   'pressure_plate', 'button', 'lever', 'ladder', 'vine', 'candle', 'cake', 'flower_pot',
@@ -366,7 +334,6 @@ const NOT_CUBE = [
 ];
 const notCubeRe = new RegExp(`(?:^|_)(?:${NOT_CUBE.join('|')})(?:_|$)`);
 
-/** Выглядит ли эта текстура block/ как полный куб в игре (а не дверь, люк, наковальня и т. п.) */
 export function isCubeShaped(path: string): boolean {
   if (categoryOf(path) !== 'block') return false;
   const file = path.split('/').pop()!.replace(/\.png$/, '');

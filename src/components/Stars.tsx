@@ -3,7 +3,6 @@ import { Star } from 'lucide-react';
 import { useT } from '../i18n';
 import './Stars.css';
 
-/** Средняя оценка: ★ 4.3 (12) */
 export function RatingChip({ avg, count }: { avg: number; count: number }) {
   const t = useT();
   return (
@@ -13,7 +12,6 @@ export function RatingChip({ avg, count }: { avg: number; count: number }) {
   );
 }
 
-/** Поставить оценку 1–5. Повторный клик по своей оценке — убрать её */
 export function StarInput({ value, onRate, disabled }: { value?: number; onRate(v: number): void; disabled?: boolean }) {
   const t = useT();
   const [hover, setHover] = useState(0);

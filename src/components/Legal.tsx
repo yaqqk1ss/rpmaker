@@ -15,7 +15,6 @@ import './Legal.css';
 
 const TEXTS = { ru: legalRu, uk: legalUk, en: legalEn };
 
-/** Подстановка контактов и цен в тексты документов */
 function fill(s: string) {
   return s
     .replaceAll('{telegram}', SUPPORT.telegram).replaceAll('{email}', SUPPORT.email)
@@ -24,9 +23,6 @@ function fill(s: string) {
     .replaceAll('{free}', String(DAILY_LIMIT.free)).replaceAll('{proLimit}', String(DAILY_LIMIT.pro));
 }
 
-/* ============================================================
-   Согласие на cookie (локальное хранилище). Необходимые — всегда.
-   ============================================================ */
 const COOKIE_KEY = 'rpm.cookies';
 export interface CookieConsent { at: number; version: string }
 function readCookies(): CookieConsent | null {
@@ -59,7 +55,6 @@ export const useLegal = create<LegalState>((set) => ({
   },
 }));
 
-/** Ссылка на документ — открывает его поверх всего (работает и внутри других окон) */
 export function LegalLink({ doc, children }: { doc: LegalDoc; children?: ReactNode }) {
   const t = useT();
   return (
@@ -69,7 +64,6 @@ export function LegalLink({ doc, children }: { doc: LegalDoc; children?: ReactNo
   );
 }
 
-/** Контакты поддержки */
 export function SupportLinks({ compact = false }: { compact?: boolean }) {
   const t = useT();
   return (
@@ -84,7 +78,6 @@ export function SupportLinks({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Окно с документами (вкладки) */
 export function LegalViewer() {
   const t = useT();
   const doc = useLegal((s) => s.doc);
@@ -128,7 +121,6 @@ export function LegalViewer() {
   );
 }
 
-/** Баннер cookie при первом запуске + окно настроек */
 export function CookieBanner() {
   const t = useT();
   const cookies = useLegal((s) => s.cookies);
@@ -169,7 +161,6 @@ export function CookieBanner() {
   );
 }
 
-/** Если вышла новая версия документов (или аккаунт создан до них) — принять, иначе выйти */
 export function TermsGate() {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -195,7 +186,6 @@ export function TermsGate() {
   );
 }
 
-/** Подвал: документы, cookie, поддержка */
 export function AppFooter() {
   const t = useT();
   return (

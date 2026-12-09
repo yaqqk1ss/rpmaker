@@ -10,13 +10,8 @@ import { useT } from '../i18n';
 import './LimitModal.css';
 
 const POLL_MS = 1500;
-const POLL_MAX = 30; // ~45 секунд
+const POLL_MAX = 30;
 
-/**
- * Дневной лимит исчерпан: подождать до завтра, сбросить счётчик за RESET_PRICE
- * (разовая покупка Paddle, применяет только supabase/functions/paddle-webhook)
- * или (на Free) перейти на Pro.
- */
 export function LimitModal({ open, onClose, onReset }: { open: boolean; onClose(): void; onReset?(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -31,8 +26,6 @@ export function LimitModal({ open, onClose, onReset }: { open: boolean; onClose(
     openResetCheckout({ id: user!.id, email: user!.email }).catch(() => toast(t('pricing.checkoutError'), 'err'));
   }
 
-  // Пока модалка открыта — ждём флаг от Paddle.js (checkout завершён), затем опрашиваем
-  // профиль/квоту, пока вебхук реально не применит сброс (как Welcome.tsx для Pro).
   useEffect(() => {
     if (!open || !user) return;
     let tries = 0;

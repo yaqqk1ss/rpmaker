@@ -1,10 +1,3 @@
--- Фикс: админ-аккаунт (ADMIN_EMAILS) на клиенте всегда показывается как Pro (src/lib/auth.ts),
--- но серверные триггеры дневного лимита проверяли только реальный profiles.plan — у админа
--- он так и остаётся 'free' (кнопка "Сделать Pro" в админке скрыта для своего же аккаунта),
--- поэтому после 2 паков в день сервер бросал quota_exceeded, хотя UI показывал "2 из 10".
--- Безопасно выполнить в SQL Editor на уже работающей базе — ничего не удаляет, только
--- переопределяет две функции.
-
 create or replace function public.check_and_record_quota()
 returns trigger
 language plpgsql security definer set search_path = public

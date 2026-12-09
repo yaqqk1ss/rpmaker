@@ -9,7 +9,6 @@ import { useAuth } from '../lib/auth';
 import { useT } from '../i18n';
 import './AppHeader.css';
 
-/** Шапка внутренних страниц. Без входа показывает только галерею и кнопку «Войти». */
 export function AppHeader({ onLogin }: { onLogin?(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);

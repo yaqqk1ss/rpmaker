@@ -4,7 +4,6 @@ import { goDownload } from '../lib/platform';
 import { useWebGate } from '../lib/webGate';
 import { useT } from '../i18n';
 
-/** Показывается в веб-версии, когда единственный демо-пак уже создан */
 export function WebLimitModal() {
   const t = useT();
   const open = useWebGate((s) => s.open);

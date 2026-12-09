@@ -41,10 +41,8 @@ export function EditorStart() {
     vanilla.versions().then((s) => setDownloaded(new Set(s.map((x) => x.id))));
   }, []);
 
-  // ушли со страницы (сменили раздел/разлогинились) — обрываем незавершённую загрузку импорта
   useEffect(() => () => importAbort.current?.abort(), []);
 
-  // группы для выпадающего списка: 26.x, 1.21.x, …
   const groups = useMemo(() => {
     const m = new Map<string, string[]>();
     versions.forEach((v) => { const g = versionGroup(v); m.set(g, [...(m.get(g) ?? []), v]); });
@@ -54,10 +52,7 @@ export function EditorStart() {
   const [creating, setCreating] = useState(false);
   async function onCreate(e: FormEvent) {
     e.preventDefault();
-    // защита от спама: повторные клики по «Создать», пока первый запрос ещё летит к серверу,
-    // не должны создавать несколько паков подряд (и тратить за это дневной лимит)
     if (creating) return;
-    // новый пак создаём вместо незавершённого импорта — он больше не нужен
     if (importAbort.current) { importAbort.current.abort(); importAbort.current = null; setBusy(false); }
     if (!canCreate(user)) return setUpgrade(true);
     if (webPackLimitReached(user.plan, packs.length)) return useWebGate.getState().show();
@@ -65,7 +60,7 @@ export function EditorStart() {
     setCreating(true);
     try {
       const p = await create({ name: name.trim(), description: desc.trim(), version });
-      getCatalog(version); // начинаем скачивать текстуры сразу
+      getCatalog(version);
       toast(t('estart.created'));
       navigate(`/editor/${p.id}`);
     } catch (ex) {
@@ -90,8 +85,8 @@ export function EditorStart() {
       toast(t('estart.imported', { n: Object.keys(imp.textures).length }));
       navigate(`/editor/${p.id}`);
     } catch (ex) {
-      if (controller.signal.aborted || (ex as Error)?.name === 'AbortError') return; // отменено пользователем — тихо
-      if ((ex as Error).message === 'web_limit') return; // окно уже показано
+      if (controller.signal.aborted || (ex as Error)?.name === 'AbortError') return;
+      if ((ex as Error).message === 'web_limit') return;
       if ((ex as Error).message === 'quota_exceeded') setUpgrade(true);
       else toast((ex as Error).message === 'noMcmeta' ? t('estart.noMcmeta') : t('estart.readFail'), 'err');
     } finally {
@@ -113,7 +108,6 @@ export function EditorStart() {
         {!isDesktop && <p className="chip chip-gold" style={{ marginBottom: 16 }}>{t('estart.webHint')}</p>}
 
         <div className="estart-grid">
-          {/* Новый */}
           <motion.form className="estart-card panel notch" onSubmit={onCreate}
             initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05, duration: 0.4 }}>
             <div className="estart-ico"><FilePlus2 /></div>
@@ -149,7 +143,6 @@ export function EditorStart() {
             </button>
           </motion.form>
 
-          {/* Импорт */}
           <motion.div className="estart-col" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1, duration: 0.4 }}>
             <div className={`estart-drop notch ${drag ? 'drag' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}

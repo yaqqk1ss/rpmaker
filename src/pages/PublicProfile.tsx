@@ -19,7 +19,6 @@ import './Gallery.css';
 
 type Target = Awaited<ReturnType<typeof authApi.publicProfile>>;
 
-/** Публичный профиль игрока — его паки, доступные всем */
 export function PublicProfile() {
   const t = useT();
   const { id } = useParams();

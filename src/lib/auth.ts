@@ -4,22 +4,12 @@ import { supabase } from './supabaseClient';
 import { cleanRef } from './referral';
 import { partnerApi } from './partner';
 
-/*
- * Аккаунты — через Supabase Auth (email/password) + таблицу public.profiles.
- * Все проверки тарифа/бана/лимита продублированы на сервере (RLS + триггеры,
- * см. server/supabase_schema.sql) — это не просто для вида, как было с
- * localStorage: то, что клиент считает true/false, ничего не решает, если
- * сервер думает иначе.
- */
-
 export type Plan = 'free' | 'pro';
 export type Role = 'user' | 'admin';
 
 export interface Consent {
-  /** когда приняты условия и политика конфиденциальности, и какой их версии */
   termsAt: number;
   termsVersion: string;
-  /** согласие на рассылку — необязательное, можно отозвать в профиле */
   marketing: boolean;
   marketingAt?: number;
 }
@@ -28,15 +18,13 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  avatar?: string; // data URL (PNG, перекодированный приложением)
+  avatar?: string;
   plan: Plan;
   role: Role;
   banned?: boolean;
   consent: Consent;
   createdAt: number;
-  /** реферальный код партнёра, по чьей ссылке зарегистрировался (виден админу) */
   referredBy?: string;
-  /** партнёр: свой код, тег «Партнёр» и возможности Pro (plan у него 'pro' и на сервере) */
   partner?: boolean;
   partnerCode?: string;
 }
@@ -47,26 +35,19 @@ interface ProfileRow {
   created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null;
 }
 
-/** Сколько новых паков можно создать за день */
 export const DAILY_LIMIT: Record<Plan, number> = { free: 2, pro: 10 };
 export const PRO_PRICE = '€2.99';
 export const FREE_PRICE = '€0';
-/** Разовый сброс дневного лимита */
 export const RESET_PRICE = '€1';
 
-/* ============================================================
-   Проверка ника, почты и пароля.
-   ============================================================ */
 export const NICK_MIN = 3;
 export const NICK_MAX = 20;
 const NICK_RE = /^[\p{L}\p{N}][\p{L}\p{N}_.-]*$/u;
 const RESERVED = ['admin', 'administrator', 'root', 'support', 'moderator', 'mod', 'rpmaker', 'system', 'staff', 'official', 'webwri', 'owner', 'help'];
-// похожие кириллические/греческие буквы → латиница (чтобы «Аdmin» с русской «А» не прошёл)
 const LOOKALIKE: Record<string, string> = {
   а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x',
   і: 'i', ї: 'i', ј: 'j', ԁ: 'd', ѕ: 's', α: 'a', ο: 'o', ρ: 'p', ν: 'v', ι: 'i', '0': 'o', '1': 'l', '3': 'e', '5': 's',
 };
-/** «Скелет» ника для сравнения: регистр, похожие буквы и разделители не важны */
 export function nickSkeleton(n: string) {
   return [...n.normalize('NFKC').toLowerCase()].map((c) => LOOKALIKE[c] ?? c).join('').replace(/[_.-]/g, '');
 }
@@ -91,11 +72,8 @@ export function checkEmail(raw: string) {
 }
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
-// Латиница, цифры и обычные спецсимволы — без кириллицы и прочего: такой пароль нельзя
-// случайно набрать «не той» раскладкой, и то же правило проверяет reset-password Edge Function.
 const PASSWORD_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=[\]{}|;:'",.<>/?`~\\]+$/;
 export type PasswordError = 'password' | 'passwordChars';
-/** null — пароль годится; иначе код ошибки для auth.errors.<code> */
 export function checkPassword(p: string): PasswordError | null {
   if (p.length < PASSWORD_MIN || p.length > PASSWORD_MAX) return 'password';
   if (!PASSWORD_RE.test(p)) return 'passwordChars';
@@ -103,26 +81,18 @@ export function checkPassword(p: string): PasswordError | null {
   return null;
 }
 
-/* ============================================================
-   Коды восстановления пароля — без почты (см. authApi.generateRecoveryCodes
-   и authApi.resetPasswordWithCode). Сервер хранит только sha256-хэш канонической
-   формы (без дефиса/регистра) — plaintext виден пользователю только один раз.
-   ============================================================ */
 export const RECOVERY_CODE_COUNT = 8;
-// без похожих символов (0/O, 1/I/L) — код всё-таки придётся перепечатать руками
 const RECOVERY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function randomRecoveryCode(len = 10): string {
   const bytes = crypto.getRandomValues(new Uint8Array(len));
   return [...bytes].map((b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]).join('');
 }
-/** Каноническая форма для хэширования/сравнения — без дефиса, не зависит от регистра ввода */
 export function canonRecoveryCode(input: string): string {
   return input.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 export type AuthErrorCode =
   | NickError | PasswordError | 'email' | 'exists' | 'credentials' | 'tooMany' | 'banned' | 'terms' | 'forbidden' | 'generic' | 'resetCode' | 'refInvalid';
-/** Ошибка с кодом — текст подставляет интерфейс на нужном языке (auth.errors.<code>) */
 export class AuthError extends Error {
   constructor(public field: 'email' | 'password' | 'name' | 'form' | 'ref', public code: AuthErrorCode, public wait = 0) { super(code); }
 }
@@ -150,7 +120,6 @@ async function fetchProfile(id: string): Promise<User | null> {
   return data ? toUser(data) : null;
 }
 
-/** Подождать, пока триггер handle_new_user() на сервере создаст строку в profiles */
 async function fetchProfileRetry(id: string): Promise<User | null> {
   for (let i = 0; i < 5; i++) {
     const u = await fetchProfile(id);
@@ -167,8 +136,6 @@ function mapAuthError(error: { status?: number; message: string }, fallback: Aut
 }
 
 export const authApi = {
-  /** 'pendingConfirmation' — если в Supabase включено подтверждение почты: аккаунт создан,
-   *  но сессии ещё нет, пока пользователь не перейдёт по ссылке из письма. */
   async register(name: string, emailRaw: string, password: string, opts: { terms: boolean; marketing: boolean; ref?: string }): Promise<User | 'pendingConfirmation'> {
     const nick = await checkNick(name);
     if (nick.error) throw new AuthError('name', nick.error);
@@ -177,7 +144,6 @@ export const authApi = {
     const pwErr = checkPassword(password);
     if (pwErr) throw new AuthError('password', pwErr);
     if (!opts.terms) throw new AuthError('form', 'terms');
-    // код приглашения — только действующего партнёра (сервер ещё раз отбросит чужой код в handle_new_user)
     const ref = cleanRef(opts.ref);
     if (ref) {
       let exists = false;
@@ -185,9 +151,6 @@ export const authApi = {
       if (!exists) throw new AuthError('ref', 'refInvalid');
     }
 
-    // Согласия кладём прямо в metadata регистрации — handle_new_user() на сервере пишет их
-    // в profiles вместе со строкой сразу при создании, без отдельного authenticated UPDATE
-    // (которого может не быть, если сессии ещё нет — см. 'pendingConfirmation' ниже).
     const now = Date.now();
     const { data, error } = await supabase.auth.signUp({
       email, password,
@@ -204,10 +167,6 @@ export const authApi = {
     });
     if (error) throw mapAuthError(error, 'generic');
     if (!data.user) throw new AuthError('form', 'generic');
-    // Supabase не говорит прямо "такой email уже есть" (анти-энумерация): для уже
-    // зарегистрированной (в т.ч. неподтверждённой) почты signUp() всё равно отвечает 200,
-    // без ошибки и без сессии, письмо повторно не шлёт — отличить можно только по пустому
-    // identities. Без этой проверки это выглядело бы как новая регистрация с "письмо не пришло".
     if (data.user.identities && data.user.identities.length === 0) throw new AuthError('email', 'exists');
     if (!data.session) return 'pendingConfirmation';
 
@@ -240,8 +199,6 @@ export const authApi = {
       next.avatar = patch.avatar;
     }
     if (patch.plan !== undefined) {
-      // Клиент может только перейти на Free (RPC self_set_plan). Pro выдаёт вебхук Paddle
-      // на сервере (supabase/functions/paddle-webhook) — с клиента 'pro' отклоняется.
       const { error } = await supabase.rpc('self_set_plan', { p_plan: patch.plan });
       if (error) throw new AuthError('form', 'generic');
     }
@@ -254,7 +211,6 @@ export const authApi = {
     return u;
   },
 
-  /** Принять новую версию документов / изменить согласие на рассылку */
   async consent(id: string, c: { terms?: boolean; marketing?: boolean }): Promise<User> {
     const now = Date.now();
     const patch: Record<string, unknown> = {};
@@ -267,7 +223,6 @@ export const authApi = {
     return u;
   },
 
-  /** Удалить свой аккаунт — с подтверждением паролем */
   async deleteAccount(id: string, password: string): Promise<void> {
     const { data } = await supabase.auth.getUser();
     const email = data.user?.email;
@@ -279,9 +234,6 @@ export const authApi = {
     await supabase.auth.signOut();
   },
 
-  /** Новый комплект кодов восстановления — старые сгорают. Как и deleteAccount,
-   *  подтверждается текущим паролем через повторный signInWithPassword. Коды нигде,
-   *  кроме этого возврата, в открытом виде не существуют — сохраняй сразу. */
   async generateRecoveryCodes(id: string, password: string): Promise<string[]> {
     const { data } = await supabase.auth.getUser();
     const email = data.user?.email;
@@ -294,8 +246,6 @@ export const authApi = {
     return codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
   },
 
-  /** Сброс пароля кодом восстановления — без сессии, для экрана «Забыли пароль» входа.
-   *  Сама смена пароля требует service-role (см. supabase/functions/reset-password). */
   async resetPasswordWithCode(emailRaw: string, code: string, newPassword: string): Promise<void> {
     const email = emailRaw.trim().toLowerCase();
     const pwErr = checkPassword(newPassword);
@@ -306,17 +256,13 @@ export const authApi = {
     if (error || !data?.ok) throw new AuthError('form', 'resetCode');
   },
 
-  /** Публичные данные любого игрока (для страницы профиля) — без почты */
   async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number; partner?: boolean } | null> {
     const { data: rows } = await supabase.rpc('get_public_profiles', { p_ids: [id] });
     const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number; is_partner?: boolean } | undefined;
     if (!data || data.banned) return null;
-    // роль/план администратора не хранятся отдельно для публичного среза — тут считаем «free»,
-    // если это не захардкоженный ADMIN_EMAILS-аккаунт (его почта всё равно не раскрывается)
     return { id: data.id, name: data.name, avatar: data.avatar ?? undefined, plan: data.plan, role: 'user', createdAt: data.created_at, partner: data.is_partner || undefined };
   },
 
-  /* ---------- Администрирование (сервер ещё раз проверяет is_admin() — см. RPC) ---------- */
   admin: {
     async list(): Promise<User[]> {
       const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
@@ -339,7 +285,6 @@ export const authApi = {
 
 interface AuthState {
   user: User | null;
-  /** сессия ещё не восстановлена из Supabase — см. использование в App.tsx (Protected) */
   loading: boolean;
   setUser(u: User | null): void;
   logout(): Promise<void>;
@@ -364,7 +309,6 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 }));
 
-// Восстановление сессии при запуске + реакция на вход/выход в других вкладках/окнах
 supabase.auth.getSession().then(async ({ data }) => {
   const u = data.session ? await fetchProfile(data.session.user.id) : null;
   useAuth.setState({ user: u && !u.banned ? u : null, loading: false });
@@ -375,19 +319,11 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 export const isAdmin = (u: Pick<User, 'role'> | null | undefined) => u?.role === 'admin';
-/** Нужно ли заново принять документы (вышла новая версия) */
 export const needsTerms = (u: User | null) => !!u && u.consent.termsVersion !== LEGAL_VERSION;
 
-/* ============================================================
-   Дневной лимит новых паков. Настоящая проверка — на сервере (триггеры на
-   public.packs, см. server/supabase_schema.sql): что бы ни показывал клиент,
-   вставка пака сверх лимита отклоняется базой. Здесь — только кэш для мгновенного
-   отображения счётчика в интерфейсе (та же пара синхронных функций, что и раньше).
-   ============================================================ */
 let quotaCache: { userId: string; day: string; created: number } | null = null;
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
-/** Вызывается из usePacks.load() при входе/смене пользователя */
 export async function loadQuota(userId: string) {
   const day = todayKey();
   const { data } = await supabase.from('daily_quota').select('created').eq('user_id', userId).eq('day', day).maybeSingle<{ created: number }>();
@@ -398,11 +334,7 @@ export function createdToday(userId: string): number {
   return quotaCache && quotaCache.userId === userId && quotaCache.day === todayKey() ? quotaCache.created : 0;
 }
 export function canCreate(user: User): boolean { return createdToday(user.id) < DAILY_LIMIT[user.plan]; }
-/** Оптимистично обновить кэш счётчика сразу после создания/разблокировки пака (сервер уже посчитал реально) */
 export function recordCreate(userId: string) {
   if (quotaCache && quotaCache.userId === userId && quotaCache.day === todayKey()) quotaCache.created++;
   else quotaCache = { userId, day: todayKey(), created: 1 };
 }
-/** Сброс лимита за RESET_PRICE — только через оплату Paddle (см. lib/paddle.ts openResetCheckout
- *  и supabase/functions/paddle-webhook). Клиент не может обнулить daily_quota сам: прямая запись
- *  запрещена RLS, а self_reset_quota() вызывается только сервисным ключом из вебхука. */

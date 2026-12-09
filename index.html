@@ -3,16 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- script-src: 'wasm-unsafe-eval' разрешает ТОЛЬКО компиляцию WebAssembly (нужно для кодировщика
-         звука в Ogg Vorbis, см. src/lib/sounds.ts) — обычный eval() строкового кода остаётся запрещён.
-         connect-src: *.supabase.co — аккаунты/паки/галерея теперь на Supabase (см. src/lib/supabaseClient.ts),
-         wss:// — для auto-refresh токена и будущего Realtime.
-         *.paddle.com — Paddle.js грузит свой реальный скрипт с cdn.paddle.com во время выполнения
-         (см. src/lib/paddle.ts) и рисует окно оплаты в iframe со своего домена.
-         piston-meta/piston-data/launcher.mojang.com (старые версии лежат на launcher) — в браузере (веб-демо) тот же client.jar с текстурами, что и
-         в приложении, скачивается прямо у Mojang (см. src/lib/webVanilla.ts); у них открытый CORS.
-         media-src: без него аудио (data: URL из звуковой панели редактора — прослушать текущий/
-         ванильный звук, см. SoundsPanel.tsx) попадает под default-src и тихо не проигрывается. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.paddle.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; font-src 'self' data: https://*.paddle.com; media-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval' https://*.paddle.com; frame-src https://*.paddle.com; connect-src 'self' ws://localhost:5173 http://localhost:5173 https://*.supabase.co wss://*.supabase.co https://*.paddle.com https://piston-meta.mojang.com https://piston-data.mojang.com https://launcher.mojang.com https://cdn.jsdelivr.net" />
 
     <title>RPMaker — Minecraft Resource Pack Editor</title>
@@ -20,13 +10,9 @@
     <link rel="canonical" href="https://rpmaker.xyz/" />
     <meta name="theme-color" content="#101217" />
 
-    <!-- Логотип: favicon у вкладки/в поиске Google и иконка приложения (build/icon.png) — один файл. -->
     <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
 
-    <!-- Open Graph / Twitter — превью при расшаривании ссылки (чаты, соцсети, иногда сниппет в поиске).
-         Контент на английском — основная аудитория сайта англоязычная, UI внутри приложения сам
-         переключается на язык посетителя (src/i18n), это касается только статичных head-тегов. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RPMaker" />
     <meta property="og:title" content="RPMaker — Minecraft Resource Pack Editor" />
@@ -39,7 +25,6 @@
     <meta name="twitter:description" content="Draw textures and build Minecraft Java Edition resource packs — a Windows app." />
     <meta name="twitter:image" content="https://rpmaker.xyz/favicon.png" />
 
-    <!-- JSON-LD: логотип организации для карточки в поиске Google (требует квадратную картинку ≥112×112 — есть, 256×256) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

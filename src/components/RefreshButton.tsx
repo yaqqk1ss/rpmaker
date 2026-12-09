@@ -3,7 +3,6 @@ import { RefreshCw } from 'lucide-react';
 import { toast } from './Toast';
 import { useT } from '../i18n';
 
-/** Кнопка «Обновить» для любых данных из БД: крутится, пока идёт перезагрузка, и не даёт нажать дважды */
 export function RefreshButton({ onRefresh, className = '' }: { onRefresh(): Promise<unknown> | void; className?: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);

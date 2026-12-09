@@ -1,10 +1,6 @@
 @import '@fontsource/press-start-2p/400.css';
 @import '@fontsource-variable/manrope/index.css';
 
-/* ============================================================
-   Токены. Палитра «глубинный сланец + изумруд + золото»:
-   отсылает к блокам, но не копирует оригинальный интерфейс игры.
-   ============================================================ */
 :root {
   --bg: #0e1015;
   --bg-2: #13161d;
@@ -35,11 +31,10 @@
   --dirt: #8b5e3c;
 
   --font-logo: 'Press Start 2P', monospace;
-  /* Текст — простой и читаемый. Пиксельный шрифт только у логотипа. */
   --font-pixel: 'Manrope Variable', Arial, 'Segoe UI', sans-serif;
   --font-body: 'Manrope Variable', Arial, 'Segoe UI', sans-serif;
 
-  --px: 4px; /* «пиксель» интерфейса — шаг фасок и выемок */
+  --px: 4px;
   --radius: 0px;
   --titlebar-h: 38px;
 
@@ -79,7 +74,6 @@ a { color: var(--grass-hi); }
 
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-/* Фон-сетка из «пикселей» */
 .app-bg {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -90,9 +84,6 @@ a { color: var(--grass-hi); }
     var(--bg);
 }
 
-/* ============================================================
-   Пиксельные выемки по углам — фирменная форма блоков интерфейса
-   ============================================================ */
 .notch {
   clip-path: polygon(
     var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
@@ -106,9 +97,6 @@ a { color: var(--grass-hi); }
   box-shadow: inset 0 0 0 2px var(--line), inset 0 2px 0 2px rgba(255, 255, 255, 0.03);
 }
 
-/* ============================================================
-   Кнопки с объёмной пиксельной фаской
-   ============================================================ */
 .btn {
   --b-bg: var(--surface-3);
   --b-fg: var(--text);
@@ -147,9 +135,6 @@ a { color: var(--grass-hi); }
 .btn-icon { width: 40px; min-height: 40px; padding: 0; }
 .btn-block { width: 100%; }
 
-/* ============================================================
-   Поля ввода
-   ============================================================ */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: 13.5px; font-weight: 600; color: var(--text-dim); }
 .field .hint { font-family: var(--font-body); font-size: 12.5px; color: var(--text-faint); }
@@ -174,9 +159,6 @@ a { color: var(--grass-hi); }
 .input-icon > svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; color: var(--text-faint); pointer-events: none; }
 .input-icon > .input { padding-left: 40px; }
 
-/* ============================================================
-   Чипы, бейджи
-   ============================================================ */
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   height: 26px; padding: 0 10px;
@@ -194,13 +176,11 @@ a { color: var(--grass-hi); }
   background: var(--bg-2); box-shadow: inset 0 -2px 0 var(--line), inset 0 0 0 1px var(--line);
 }
 
-/* Заголовки */
 .h-logo { font-family: var(--font-logo); line-height: 1.35; letter-spacing: 0.01em; margin: 0; }
 .h-pixel { font-family: var(--font-pixel); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; margin: 0; }
 .muted { color: var(--text-dim); }
 .faint { color: var(--text-faint); }
 
-/* Шахматка прозрачности для текстур */
 .checker {
   background-color: #2a2f3b;
   background-image:
@@ -216,13 +196,11 @@ a { color: var(--grass-hi); }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
-/* Контейнер страницы под заголовком окна */
 .page {
   position: absolute; inset: var(--titlebar-h) 0 0 0;
   overflow-y: auto; overflow-x: hidden;
 }
 
-/* ---------- Чекбокс с текстом (согласия) ---------- */
 .check { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--text-dim); cursor: pointer; }
 .check input {
   appearance: none; flex: none; width: 20px; height: 20px; margin: 1px 0 0; cursor: pointer;

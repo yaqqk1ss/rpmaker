@@ -1,8 +1,3 @@
--- Реферальная метка партнёра (канал/блогер). Код приходит из ?ref= на сайте или вводится
--- вручную при регистрации и кладётся в metadata signUp → сюда.
--- Безопасно выполнять отдельно: добавляет колонку и пересоздаёт функцию триггера.
--- Обычный пользователь изменить referred_by не может — колоночные права на UPDATE
--- (см. supabase_schema.sql) её не включают.
 alter table public.profiles add column if not exists referred_by text;
 create index if not exists profiles_referred_by_idx on public.profiles (referred_by) where referred_by is not null;
 

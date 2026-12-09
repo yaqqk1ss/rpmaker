@@ -7,7 +7,6 @@ const SEQUENCE = [
   'block/bricks.png', 'block/obsidian.png', 'block/sand.png',
 ];
 
-/** Изометрический блок, который «перерисовывается» пиксель за пикселем */
 export function PaintingCube({ size = 260 }: { size?: number }) {
   const faces = useRef<(HTMLCanvasElement | null)[]>([]);
 
@@ -33,7 +32,6 @@ export function PaintingCube({ size = 260 }: { size?: number }) {
         idx = (idx + 1) % textures.length;
         const target = textures[idx].data;
         if (reduce) { buf.data.set(target); draw(); setTimeout(paintNext, 2600); return; }
-        // порядок — диагональная «волна» кисти с небольшим шумом
         const order = Array.from({ length: 256 }, (_, i) => i)
           .sort((a, b) => ((a % 16) + (a >> 4) + Math.random() * 4) - ((b % 16) + (b >> 4) + Math.random() * 4));
         let k = 0;

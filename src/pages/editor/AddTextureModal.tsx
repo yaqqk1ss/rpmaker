@@ -4,7 +4,6 @@ import { Modal } from '../../components/Modal';
 import { BaseCatalog, categoryOf, matchesQuery, prettyName, readBase } from '../../lib/textures';
 import { useT } from '../../i18n';
 
-/** Миниатюра, которая грузит картинку только когда видна на экране */
 export function LazyThumb({ cat, path, src: given }: { cat: BaseCatalog; path: string; src?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [src, setSrc] = useState<string | null>(given ?? null);
@@ -40,7 +39,6 @@ export function AddTextureModal({ open, onClose, catalog, inPack, onAdd }: Props
   const cats = useMemo(() => {
     const m = new Map<string, number>();
     catalog?.paths.forEach((p) => m.set(categoryOf(p), (m.get(categoryOf(p)) ?? 0) + 1));
-    // блоки, предметы и небо — первыми, остальное по количеству
     const order = (c: string) => (c === 'block' ? 0 : c === 'item' ? 1 : c === 'environment' ? 2 : 3);
     return [...m.entries()].sort((a, b) => order(a[0]) - order(b[0]) || b[1] - a[1]);
   }, [catalog]);

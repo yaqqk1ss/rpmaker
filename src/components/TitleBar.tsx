@@ -5,7 +5,6 @@ import { Logo } from './Logo';
 import { useT } from '../i18n';
 import './TitleBar.css';
 
-/** Собственная рамка окна (в exe системная рамка отключена) */
 export function TitleBar() {
   const [max, setMax] = useState(false);
   const t = useT();

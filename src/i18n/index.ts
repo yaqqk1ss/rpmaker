@@ -18,7 +18,7 @@ function detect(): Lang {
   try {
     const saved = localStorage.getItem(LANG_KEY) as Lang | null;
     if (saved && saved in DICTS) return saved;
-  } catch { /* нет доступа к хранилищу */ }
+  } catch { }
   const nav = (navigator.language || 'en').slice(0, 2);
   return nav === 'uk' ? 'uk' : nav === 'ru' || nav === 'be' ? 'ru' : 'en';
 }
@@ -26,7 +26,7 @@ function detect(): Lang {
 export const useLang = create<{ lang: Lang; setLang(l: Lang): void }>((set) => ({
   lang: detect(),
   setLang(lang) {
-    try { localStorage.setItem(LANG_KEY, lang); } catch { /* ignore */ }
+    try { localStorage.setItem(LANG_KEY, lang); } catch { }
     document.documentElement.lang = lang;
     set({ lang });
   },
@@ -42,9 +42,7 @@ const fill = (s: string, p?: Params) => (p ? s.replace(/\{(\w+)\}/g, (_, k) => S
 
 export interface T {
   (key: string, params?: Params): string;
-  /** Множественное число: в словаре объект { one, few, many, other }. {n} подставляется сам */
   p(key: string, n: number, params?: Params): string;
-  /** Сырые данные (массивы и т. п.) */
   raw<V = unknown>(key: string): V;
   lang: Lang;
   locale: string;
@@ -75,10 +73,8 @@ export function useT(): T {
   return useMemo(() => makeT(lang), [lang]);
 }
 
-/** Для кода вне компонентов (тосты и т. п.) */
 export function getT(): T { return makeT(useLang.getState().lang); }
 
-/** «5 минут назад» на нужном языке */
 export function ago(ts: number, t: T) {
   const rtf = new Intl.RelativeTimeFormat(t.lang, { numeric: 'auto' });
   const s = (ts - Date.now()) / 1000;

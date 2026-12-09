@@ -18,10 +18,8 @@ import './Profile.css';
 import './Gallery.css';
 
 type Sort = 'popular' | 'top' | 'new' | 'name';
-/** Кэш списка галереи (IndexedDB) — показать карточки мгновенно, пока грузится свежий список */
 const GALLERY_CACHE_KEY = 'rpm.gallery.cache';
 
-/** Публичная галерея: смотреть могут все, скачивать и сохранять к себе — только Pro */
 export function Gallery() {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -41,7 +39,6 @@ export function Gallery() {
     })
   ), []);
   useEffect(() => {
-    // закэшированный список показываем сразу — но не позже свежего, если тот успел раньше
     let freshLoaded = false;
     idbGet<GalleryPack[]>(GALLERY_CACHE_KEY).then((cached) => { if (cached && !freshLoaded) setItems(cached); }).catch(() => {});
     galleryApi.list(useAuth.getState().user?.id).then((fresh) => {

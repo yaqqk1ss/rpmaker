@@ -17,7 +17,6 @@ import { useAuth } from './lib/auth';
 import { usePacks } from './lib/packs';
 import { WebLimitModal } from './components/WebLimitModal';
 
-/** Плавная смена страниц */
 function Page({ children }: { children: ReactNode }) {
   return (
     <motion.main
@@ -32,14 +31,11 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-/** Редактор/профиль/админка — только для вошедших. В вебе это демо: тот же интерфейс, но один пак
- *  на Free-аккаунт и демо-набор текстур (см. WEB_PACK_LIMIT); остальное — в приложении. */
 function Protected({ children }: { children: ReactNode }) {
   const user = useAuth((s) => s.user);
   const loading = useAuth((s) => s.loading);
   const load = usePacks((s) => s.load);
   useEffect(() => { if (user) load(user.id); }, [user, load]);
-  // сессия ещё восстанавливается из Supabase — не редиректим, пока не узнали точно
   if (loading) return null;
   if (!user) return <Navigate to="/" replace />;
   return <>{children}</>;

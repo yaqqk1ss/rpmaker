@@ -2,7 +2,6 @@ import { User } from '../lib/auth';
 
 const COLORS = ['#5fd068', '#f4b740', '#5b7cff', '#ef4b4b', '#b06bff', '#3cc9c0'];
 
-/** Аватар: фото пользователя или пиксельная заглушка с первой буквой */
 export function Avatar({ user, size = 40 }: { user: Pick<User, 'name' | 'avatar' | 'id'>; size?: number }) {
   if (user.avatar) {
     return <img src={user.avatar} alt="" width={size} height={size} className="notch" style={{ objectFit: 'cover', display: 'block' }} />;

@@ -1,6 +1,5 @@
 .profile-wrap { max-width: 1280px; margin: 0 auto; padding: 28px 28px 60px; }
 
-/* Карточка профиля */
 .profile-card {
   display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'ava id stats' 'up up up';
   align-items: center; gap: 22px 28px; padding: 28px;
@@ -42,7 +41,6 @@
 .profile-upsell p { margin: 0; line-height: 1.35; }
 .profile-upsell b { font-size: 19px; color: var(--gold-hi); }
 
-/* Список паков */
 .packs-head { display: flex; align-items: center; justify-content: space-between; margin: 40px 0 16px; }
 .packs-head h2 { font-size: 30px; }
 .packs-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; flex-wrap: wrap; }

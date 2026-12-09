@@ -12,7 +12,6 @@ interface Props {
   width?: number;
   children: ReactNode;
   labelledBy?: string;
-  /** false — окно нельзя закрыть крестиком, Escape или кликом мимо */
   closable?: boolean;
   className?: string;
 }
@@ -26,12 +25,10 @@ export function Modal({ open, onClose, title, width = 480, children, closable = 
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !closable) return;
-      // закрываем только верхнее окно
       const roots = document.querySelectorAll('.modal-root');
       if (roots[roots.length - 1] === ref.current?.closest('.modal-root')) onClose();
     };
     window.addEventListener('keydown', onKey);
-    // фокус на первое поле
     setTimeout(() => ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not(.modal-x)')?.focus(), 60);
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [open, onClose, closable]);

@@ -5,7 +5,6 @@ import { followApi } from '../lib/social';
 import { toast } from './Toast';
 import { useT } from '../i18n';
 
-/** Подписаться на автора. Своя страница — кнопки нет */
 export function FollowButton({ targetId, onNeedLogin }: { targetId: string; onNeedLogin(): void }) {
   const t = useT();
   const user = useAuth((s) => s.user);

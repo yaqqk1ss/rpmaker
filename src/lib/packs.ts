@@ -10,23 +10,21 @@ import { supabase } from './supabaseClient';
 import { fingerprint, GalleryPack } from './gallery';
 
 export interface TextureEntry {
-  path: string;      // относительно assets/minecraft/textures, напр. block/stone.png
-  data: string;      // png data URL
-  /** pixelHash() картинки — для сравнения с оригиналом независимо от PNG-кодировки */
+  path: string;
+  data: string;
   px?: string;
   updatedAt: number;
 }
 
 export interface SoundEntry {
-  path: string;      // относительно assets/minecraft/sounds, напр. block/anvil/land.ogg
-  data: string;      // audio/ogg data URL
+  path: string;
+  data: string;
   updatedAt: number;
 }
 
-/** Скриншот/фото пака для галереи — показывается только после проверки модератором */
 export interface Screenshot {
   id: string;
-  data: string;      // image data URL
+  data: string;
   status: 'pending' | 'approved' | 'rejected';
   addedAt: number;
 }
@@ -36,23 +34,16 @@ export interface Pack {
   ownerId: string;
   name: string;
   description: string;
-  version: string;   // версия Java, напр. 1.21.4
-  icon?: string;     // pack.png (data URL)
+  version: string;
+  icon?: string;
   textures: Record<string, TextureEntry>;
-  /** Звуки, заменённые на свои (Pro) — ogg поверх оригинального пути, как и текстуры */
   sounds?: Record<string, SoundEntry>;
-  /** Скриншоты/фото пака для публичного превью (вместо автогенерируемого) */
   screenshots?: Screenshot[];
-  /** Файлы импортированного пака, которые редактор не трогает (модели…) — сохраняются при экспорте */
-  extra?: Record<string, string>; // путь в архиве -> base64
-  /** Скрыт из галереи и профиля (только Pro). По умолчанию паки публичные */
+  extra?: Record<string, string>;
   hidden?: boolean;
-  /** устаревшее поле (раньше публикация была «по кнопке») — не используется */
   public?: boolean;
   publishedAt?: number;
-  /** Пак сохранён из галереи: откуда и «отпечаток» текстур в момент сохранения */
   origin?: { id: string; author: string; name: string; hash: string };
-  /** Сохранён сверх дневного лимита: можно только скачать, редактировать нельзя */
   locked?: boolean;
   createdAt: number;
   updatedAt: number;
@@ -62,11 +53,9 @@ export const MAX_SCREENSHOTS = 3;
 
 export { fingerprint };
 
-/** Копия чужого пака, в которой ничего не перерисовали */
 export const isUnchangedCopy = (p: Pack) => !!p.origin && fingerprint(p) === p.origin.hash;
 
 export type PublishBlock = 'locked' | 'copy' | 'empty';
-/** Почему пак не показывается другим, даже если он не скрыт (null — показывается) */
 export function publishBlock(p: Pack): PublishBlock | null {
   if (p.locked) return 'locked';
   if (!Object.keys(p.textures).length) return 'empty';
@@ -74,7 +63,6 @@ export function publishBlock(p: Pack): PublishBlock | null {
   return null;
 }
 
-/** Видят ли пак другие: не скрыт и не заблокирован правилами */
 export const isVisible = (p: Pack) => !p.hidden && !publishBlock(p);
 
 export type SaveResult = { pack: Pack; locked: boolean };
@@ -111,16 +99,11 @@ interface PacksState {
   packs: Pack[];
   loaded: boolean;
   load(ownerId: string): Promise<void>;
-  /** Принудительно перечитать список с сервера (кнопка «Обновить») */
   refresh(): Promise<void>;
   create(p: Pick<Pack, 'name' | 'description' | 'version'> & Partial<Pack>, opts?: { count?: boolean; signal?: AbortSignal }): Promise<Pack>;
-  /** Сохранить пак из галереи в свою библиотеку. Если лимит исчерпан — пак будет только для скачивания */
   saveFromGallery(g: GalleryPack): Promise<SaveResult>;
-  /** Снять блокировку за слот дневного лимита */
   unlock(id: string): Promise<boolean>;
-  /** Было нужно для старой локальной «галереи»-копии — теперь галерея читает паки напрямую, не используется */
   resync(): void;
-  /** Удаление аккаунта: локально забыть паки (на сервере их уже снёс каскад после удаления профиля) */
   wipe(): Promise<void>;
   patch(id: string, patch: Partial<Pack>): void;
   setTexture(id: string, entry: TextureEntry): void;
@@ -136,7 +119,6 @@ interface PacksState {
 const saveTimers = new Map<string, number>();
 
 export const usePacks = create<PacksState>((set, get) => {
-  /** Сохранить именно этот пак в Supabase (с дебаунсом) — не весь список, как раньше в IndexedDB */
   const persistPack = (id: string) => {
     clearTimeout(saveTimers.get(id));
     saveTimers.set(id, window.setTimeout(async () => {
@@ -158,15 +140,13 @@ export const usePacks = create<PacksState>((set, get) => {
     async load(ownerId) {
       if (get().ownerId === ownerId && get().loaded) return;
       set({ ownerId, loaded: false, packs: [] });
-      // показываем прошлый раз закэшированный список сразу (пока грузится свежий) — иначе
-      // карточки паков по 5-6 секунд выглядят так, будто библиотека пустая, а не грузится
       const cached = await idbGet<Pack[]>(packsCacheKey(ownerId)).catch(() => undefined);
       if (cached && get().ownerId === ownerId && !get().loaded) set({ packs: cached, loaded: true });
       const [{ data }] = await Promise.all([
         supabase.from('packs').select('*').eq('owner_id', ownerId).order('created_at', { ascending: false }),
         loadQuota(ownerId),
       ]);
-      if (get().ownerId !== ownerId) return; // успели уйти со страницы/сменить пользователя
+      if (get().ownerId !== ownerId) return;
       set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
     },
     async refresh() {
@@ -176,12 +156,11 @@ export const usePacks = create<PacksState>((set, get) => {
         supabase.from('packs').select('*').eq('owner_id', ownerId).order('created_at', { ascending: false }),
         loadQuota(ownerId),
       ]);
-      if (error || get().ownerId !== ownerId) return; // при ошибке не затираем то, что уже на экране
+      if (error || get().ownerId !== ownerId) return;
       set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
     },
     async create(p, opts) {
       const ownerId = get().ownerId!;
-      // веб-демо: один пак — дальше приложение (воронка, а не защита; см. WEB_PACK_LIMIT)
       if (webPackLimitReached(useAuth.getState().user?.plan ?? 'free', get().packs.length)) {
         useWebGate.getState().show();
         throw new Error('web_limit');
@@ -192,21 +171,17 @@ export const usePacks = create<PacksState>((set, get) => {
         name: p.name ?? '', description: p.description ?? '', version: p.version!,
         icon: p.icon ?? null,
         textures: p.textures ?? {}, sounds: p.sounds ?? {}, screenshots: p.screenshots ?? [], extra: p.extra ?? null,
-        // скрытым новый пак может быть только у Pro
         hidden: useAuth.getState().user?.plan === 'pro' ? !!p.hidden : false,
         locked: !!p.locked,
         origin: p.origin ?? null,
         created_at: now, updated_at: now, published_at: now,
       };
-      // назад просим только id (сервер присваивает его сам) — остальные поля уже есть у нас
-      // на клиенте, повторно скачивать текстуры большого пака незачем (и вдвое дольше при импорте)
       let query = supabase.from('packs').insert(row).select('id');
       if (opts?.signal) query = query.abortSignal(opts.signal);
       const { data, error } = await query.single();
       if (error) throw new Error(/quota_exceeded/.test(error.message) ? 'quota_exceeded' : error.message);
       const pack = fromRow({ ...row, id: (data as { id: string }).id } as PackRow);
       set({ packs: [pack, ...get().packs] });
-      // дневной лимит реально списал сервер (см. триггер) — здесь только обновляем кэш для счётчика в UI
       if (!pack.locked && opts?.count !== false) recordCreate(ownerId);
       return pack;
     },
@@ -227,7 +202,7 @@ export const usePacks = create<PacksState>((set, get) => {
       if (!user || !canCreate(user)) return false;
       const now = Date.now();
       const { error } = await supabase.from('packs').update({ locked: false, updated_at: now }).eq('id', id);
-      if (error) return false; // лимит кончился на сервере (например, гонка между вкладками/устройствами)
+      if (error) return false;
       recordCreate(user.id);
       set({ packs: get().packs.map((p) => (p.id === id ? { ...p, locked: false, updatedAt: now } : p)) });
       return true;
@@ -270,9 +245,6 @@ export const usePacks = create<PacksState>((set, get) => {
   };
 });
 
-/** Кэш карточек паков (IndexedDB) — чтобы при следующем заходе список показывался мгновенно,
- *  а не 5-6 секунд пустым, пока грузится с сервера. Подписка покрывает любую мутацию списка
- *  разом, не только load(), — отдельно дублировать запись в каждом методе не нужно. */
 const packsCacheKey = (ownerId: string) => `rpm.packs.cache.${ownerId}`;
 let packsCacheTimer: number | undefined;
 usePacks.subscribe((state, prev) => {
@@ -282,9 +254,6 @@ usePacks.subscribe((state, prev) => {
   packsCacheTimer = window.setTimeout(() => { idbSet(packsCacheKey(ownerId), packs).catch(() => {}); }, 500);
 });
 
-/* ============================================================
-   Экспорт / импорт .zip
-   ============================================================ */
 const TEX = 'assets/minecraft/textures/';
 const SND = 'assets/minecraft/sounds/';
 
@@ -301,7 +270,6 @@ export async function buildZip(pack: Pack): Promise<Uint8Array> {
   zip.file('pack.mcmeta', JSON.stringify(mcmeta(format, pack.description || pack.name), null, 2));
   if (pack.icon) zip.file('pack.png', b64(pack.icon), { base64: true });
   for (const t of Object.values(pack.textures)) zip.file(TEX + toLegacyPath(t.path, format), b64(t.data), { base64: true });
-  // звук переопределяется файлом по тому же пути, что и у оригинала — как и текстуры, без sounds.json
   for (const s of Object.values(pack.sounds ?? {})) zip.file(SND + s.path, b64(s.data), { base64: true });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -317,7 +285,6 @@ export interface ImportedPack {
 
 export async function importZip(file: File): Promise<ImportedPack> {
   const zip = await JSZip.loadAsync(file);
-  // пак может лежать в подпапке архива
   const mcmetaPath = Object.keys(zip.files).find((n) => /(^|\/)pack\.mcmeta$/.test(n));
   if (!mcmetaPath) throw new Error('noMcmeta');
   const root = mcmetaPath.slice(0, -'pack.mcmeta'.length);

@@ -1,6 +1,5 @@
 import type { LegalSet } from './types';
 
-// {telegram}, {email}, {pro}, {reset}, {free}, {proLimit} подставляются при показе
 export const legalRu: LegalSet = {
   terms: {
     title: 'Условия использования',

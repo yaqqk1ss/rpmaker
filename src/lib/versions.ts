@@ -1,12 +1,6 @@
 import { create } from 'zustand';
 import { vanilla } from './platform';
 
-/**
- * Версии Java Edition и форматы ресурспаков.
- * Таблица снята с version.json внутри официальных jar Mojang (декабрь 2026).
- * В exe список версий дополнительно подтягивается из манифеста Mojang — новые версии
- * появятся сами, а их формат прочитается из скачанного jar.
- */
 export type PackFormat = [number, number];
 
 const KNOWN: [string, number, number?][] = [
@@ -30,7 +24,6 @@ const knownFormat = new Map<string, PackFormat>(KNOWN.map(([id, a, b]) => [id, [
 export const DEFAULT_VERSION = '26.3';
 export const OLDEST_VERSION = '1.6.2';
 
-/** Список версий (новые сверху). В exe дополняется из манифеста Mojang. */
 interface VersionsState { list: string[]; formats: Record<string, PackFormat>; load(): Promise<void> }
 export const useVersions = create<VersionsState>((set, get) => ({
   list: KNOWN.map(([id]) => id),
@@ -45,7 +38,6 @@ export const useVersions = create<VersionsState>((set, get) => ({
   },
 }));
 
-/** Формат: сначала из скачанного jar, потом из таблицы, иначе — как у ближайшей старшей версии */
 export function formatFor(version: string): PackFormat {
   const dl = useVersions.getState().formats[version];
   if (dl) return dl;
@@ -62,18 +54,15 @@ export function rememberFormat(version: string, f: PackFormat | null | undefined
 
 export function formatLabel(f: PackFormat) { return f[1] ? `${f[0]}.${f[1]}` : `${f[0]}`; }
 
-/** Версия по формату из чужого pack.mcmeta */
 export function versionForFormat(format: number): string {
   return KNOWN.find(([, a]) => a <= format)?.[0] ?? DEFAULT_VERSION;
 }
 
-/** Содержимое pack.mcmeta. С 1.21.9 (формат 65+) — min_format/max_format вместо pack_format */
 export function mcmeta(format: PackFormat, description: string) {
   if (format[0] >= 65) return { pack: { description, min_format: format, max_format: format } };
   return { pack: { pack_format: format[0], description } };
 }
 
-/** До 1.13 папки назывались blocks/ и items/ */
 export function toLegacyPath(path: string, format: PackFormat): string {
   if (format[0] >= 4) return path;
   return path.replace(/^block\//, 'blocks/').replace(/^item\//, 'items/');
@@ -82,7 +71,6 @@ export function fromLegacyPath(path: string): string {
   return path.replace(/^blocks\//, 'block/').replace(/^items\//, 'item/');
 }
 
-/** Сравнение версий вида 1.21.4 / 26.1.2 */
 export function cmpVersion(a: string, b: string): number {
   const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -92,7 +80,6 @@ export function cmpVersion(a: string, b: string): number {
   return 0;
 }
 
-/** Группа для <optgroup>: 26.x, 1.21.x … */
 export function versionGroup(v: string) {
   const p = v.split('.');
   return p[0] === '1' ? `${p[0]}.${p[1]}` : p[0];

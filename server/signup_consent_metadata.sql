@@ -1,7 +1,3 @@
--- Обновление handle_new_user(): согласия (условия/рассылка) теперь пишутся в profiles
--- сразу из metadata регистрации, одним INSERT — без отдельного authenticated UPDATE,
--- который не срабатывал, пока не было сессии (подтверждение почты).
--- Безопасно выполнять отдельно — таблицы не трогает, только пересоздаёт функцию триггера.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public

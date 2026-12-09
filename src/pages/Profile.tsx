@@ -53,7 +53,6 @@ export function Profile() {
   const totalTextures = packs.reduce((n, p) => n + Object.keys(p.textures).length, 0);
   const used = createdToday(user.id);
   const limit = DAILY_LIMIT[user.plan];
-  /** В галерее пак виден, только если его сейчас разрешено публиковать */
   const isLive = isVisible;
 
   const list = useMemo(() => {
@@ -80,7 +79,6 @@ export function Profile() {
 
   async function onAvatar(file?: File) {
     if (!file) return;
-    // только картинки до 10 МБ; приложение перекодирует их в PNG 160×160 — лишние данные отбрасываются
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 10 * 1024 * 1024) { toast(t('profile.avatarBad'), 'err'); return; }
     try {
       const url = await new Promise<string>((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.onerror = j; fr.readAsDataURL(file); });
@@ -123,7 +121,6 @@ export function Profile() {
     <div className="profile-page">
       <AppHeader />
       <div className="profile-wrap">
-        {/* ---------- Карточка профиля ---------- */}
         <motion.section className="profile-card panel notch" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
           <button className="avatar-edit" onClick={() => fileRef.current?.click()} aria-label={t('profile.changeAvatar')}>
             <Avatar user={user} size={104} />
@@ -190,11 +187,9 @@ export function Profile() {
         )}
 
         {user.partner && tab === 'partner' ? <PartnerPanel /> : (<>
-        {/* ---------- Панель фильтров ---------- */}
         <div className="packs-head">
           <h2 className="h-pixel">{t('profile.title')}</h2>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {/* пустой патч профиля = перечитать его (тариф мог смениться вебхуком) */}
             <RefreshButton onRefresh={() => Promise.all([usePacks.getState().refresh(), updateUser({})])} />
             <button className="btn btn-primary" onClick={newPack}><Plus /> {t('profile.newPack')}</button>
           </span>
@@ -223,7 +218,6 @@ export function Profile() {
           </button>
         </div>
 
-        {/* ---------- Сетка паков ---------- */}
         {!loaded && packs.length === 0 ? (
           <PackCardSkeletons />
         ) : loaded && packs.length === 0 ? (

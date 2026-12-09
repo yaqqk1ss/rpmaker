@@ -20,15 +20,13 @@ import './AdminPanel.css';
 type Tab = 'users' | 'gallery' | 'shots' | 'refs';
 type PendingShot = { pack: GalleryPack; shot: NonNullable<GalleryPack['screenshots']>[number] };
 
-/** Админ-панель: пользователи (бан, Pro) и модерация галереи */
 const REVOKED_KEY = 'rpm.admin.revokedCodes';
-/** Коды бывших партнёров: сервер при снятии обнуляет partner_code, а статистика по ним остаётся, поэтому прячем из списка «других» кодов */
 function readRevoked(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(REVOKED_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 function rememberRevoked(code: string) {
   const set = readRevoked(); set.add(code);
-  try { localStorage.setItem(REVOKED_KEY, JSON.stringify([...set])); } catch { /* ignore */ }
+  try { localStorage.setItem(REVOKED_KEY, JSON.stringify([...set])); } catch { }
 }
 
 export function AdminPanel() {
@@ -60,7 +58,6 @@ export function AdminPanel() {
     galleryApi.blocked().then(setBlocked),
   ]), []);
   const reloadShots = useCallback(() => galleryApi.pendingScreenshots().then(setPendingShots), []);
-  // пока partners.sql не применён, RPC нет — тихо оставляем пустые списки
   const reloadPartners = useCallback(() => Promise.all([
     partnerApi.admin.stats().then(setPStats).catch(() => setPStats([])),
     partnerApi.admin.payouts().then(setPayouts).catch(() => setPayouts([])),
@@ -79,7 +76,6 @@ export function AdminPanel() {
     return !needle ? users : users.filter((u) => u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
   }, [users, q]);
 
-  /** Партнёры, их цифры по коду (считает сервер — только подтверждённые почты) и «чужие» реф-коды */
   const partners = useMemo(() => users.filter((u) => u.partner), [users]);
   const statOf = useCallback((code?: string) => pStats.find((s) => s.code === code), [pStats]);
   const otherRefs = useMemo(() => {
@@ -140,7 +136,6 @@ export function AdminPanel() {
   async function revokePartner(u: User) {
     try {
       await partnerApi.admin.setPartner(u.id, null);
-      // код снятого партнёра не должен всплывать в «Решта реф-кодів»
       if (u.partnerCode) { rememberRevoked(u.partnerCode); setRevokedRev((n) => n + 1); }
       toast(t('admin.partnerRevoked'), 'info');
       setRevoke(null);
@@ -232,7 +227,6 @@ export function AdminPanel() {
           <>
             <p className="muted">{t('admin.refHint')}</p>
 
-            {/* ---- цены ---- */}
             {rates && (
               <div className="admin-table panel notch admin-partner-add">
                 <h3 className="h-pixel">{t('admin.ratesTitle')}</h3>
@@ -253,7 +247,6 @@ export function AdminPanel() {
               </div>
             )}
 
-            {/* ---- добавить партнёра ---- */}
             <div className="admin-table panel notch admin-partner-add">
               <h3 className="h-pixel">{t('admin.addPartnerTitle')}</h3>
               <div className="admin-partner-form">
@@ -274,7 +267,6 @@ export function AdminPanel() {
               </div>
             </div>
 
-            {/* ---- партнёры ---- */}
             <h3 className="h-pixel admin-sub">{t('admin.partnersTitle')}</h3>
             {partners.length === 0 ? <p className="muted">{t('admin.noPartners')}</p> : (
               <div className="admin-table panel notch">
@@ -305,7 +297,6 @@ export function AdminPanel() {
               </div>
             )}
 
-            {/* ---- заявки на вывод ---- */}
             <h3 className="h-pixel admin-sub">{t('admin.payoutsTitle')}</h3>
             {payouts.length === 0 ? <p className="muted">{t('admin.noPayouts')}</p> : (
               <div className="admin-table panel notch">
@@ -326,7 +317,6 @@ export function AdminPanel() {
               </div>
             )}
 
-            {/* ---- остальные реф-коды ---- */}
             <h3 className="h-pixel admin-sub">{t('admin.otherRefs')}</h3>
             {otherRefs.length === 0 ? <p className="muted">{t('admin.noRefs')}</p> : (
               <div className="admin-table panel notch">

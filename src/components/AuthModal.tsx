@@ -24,7 +24,6 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
   const [busy, setBusy] = useState(false);
   const [terms, setTerms] = useState(false);
   const [ref, setRef] = useState(getRef);
-  /** пришёл по партнёрской ссылке — код менять нельзя */
   const [refLocked, setRefLocked] = useState(() => !!getRef());
   const [refStale, setRefStale] = useState(false);
   const [err, setErr] = useState<{ field: string; code: string; wait: number } | null>(null);
@@ -45,7 +44,6 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
     setResetMode(false); setResetEmail(''); setResetCode(''); setResetPw1(''); setResetPw2(''); setResetErr('');
   }, [open, initial]);
 
-  // код из ссылки закрепляем; если ссылка устарела (партнёра уже нет) — снимаем запрет и подсказываем
   useEffect(() => {
     if (!open) return;
     const r = getRef();
@@ -55,7 +53,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
     partnerApi.codeExists(r).then((ok) => {
       if (!alive || ok) return;
       clearRef(); setRef(''); setRefLocked(false); setRefStale(true);
-    }).catch(() => { /* нет сети — проверит сервер при отправке */ });
+    }).catch(() => { });
     return () => { alive = false; };
   }, [open]);
 
@@ -83,7 +81,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
         return;
       }
       const u = await authApi.register(name, email, password, { terms, marketing: false, ref });
-      clearRef(); // код из ссылки отработал — не тянем его в следующую регистрацию на этом устройстве
+      clearRef();
       if (u === 'pendingConfirmation') { setPendingEmail(email); return; }
       setUser(u);
       onDone();

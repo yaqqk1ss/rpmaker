@@ -1,6 +1,3 @@
--- Коды восстановления пароля (см. комментарий в supabase_schema.sql). Безопасно выполнять
--- отдельно на уже заполненной базе — создаёт только новую таблицу и функцию, существующие
--- данные не трогает. pgcrypto уже включён в этом проекте (digest/gen_random_uuid).
 create table if not exists public.recovery_codes (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references auth.users(id) on delete cascade,

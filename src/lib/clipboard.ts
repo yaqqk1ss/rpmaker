@@ -1,16 +1,10 @@
-/**
- * Копирование в буфер. В exe navigator.clipboard.writeText молча падает: приложение запрещает
- * все разрешения Chromium (см. electron/main.cjs), а запись в буфер требует clipboard-sanitized-write.
- * Поэтому запасной путь — execCommand('copy') через скрытое поле: он разрешений не требует.
- * Возвращает true, только если текст реально попал в буфер.
- */
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch { /* нет разрешения или нет фокуса — пробуем запасной путь */ }
+  } catch { }
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');

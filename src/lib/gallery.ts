@@ -1,13 +1,6 @@
 import { supabase } from './supabaseClient';
 import type { Pack, Screenshot } from './packs';
 
-/*
- * Галерея публичных паков, оценки и модерация — теперь прямой запрос к той же
- * таблице public.packs, что и src/lib/packs.ts (без отдельной «серверной» копии,
- * как было в локальной версии): видимость считается на лету из hidden/blocked/
- * locked/origin, автор подтягивается из public_profiles, рейтинг — из ratings.
- */
-
 export interface Rating { avg: number; count: number }
 
 export interface GalleryPack {
@@ -26,13 +19,9 @@ export interface GalleryPack {
   publishedAt: number;
   updatedAt: number;
   downloads: number;
-  /** считается только при открытии страницы самого пака (/pack/:id), не в списках */
   views: number;
-  /** снят с публикации модератором — не показывается нигде, пока админ не вернёт */
   blocked?: boolean;
-  /** считается при выдаче списка */
   rating?: Rating;
-  /** оценка текущего пользователя */
   mine?: number;
 }
 
@@ -44,7 +33,6 @@ interface PackRow {
   views: number; downloads: number; created_at: number; updated_at: number; published_at: number | null;
 }
 
-/** Отпечаток содержимого пака (пиксели текстур + pack.png) — чтобы понять, меняли ли копию */
 export function fingerprint(p: Pick<Pack, 'textures' | 'icon'>): string {
   let h = 0x811c9dc5;
   const feed = (s: string) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } };
@@ -53,12 +41,10 @@ export function fingerprint(p: Pick<Pack, 'textures' | 'icon'>): string {
   return (h >>> 0).toString(16) + ':' + Object.keys(p.textures).length;
 }
 
-/** Первый одобренный модератором скриншот — показывается в публичной галерее вместо автогенерации */
 export function previewShot(g: Pick<GalleryPack, 'screenshots'>): string | null {
   return g.screenshots?.find((s) => s.status === 'approved')?.data ?? null;
 }
 
-/** То же решение, что isVisible()/publishBlock() в packs.ts, но по сырой строке из БД (без типа Pack) */
 function dbVisible(row: PackRow): boolean {
   if (row.locked) return false;
   if (!Object.keys(row.textures ?? {}).length) return false;
@@ -68,8 +54,6 @@ function dbVisible(row: PackRow): boolean {
 
 async function authorsFor(ownerIds: string[]): Promise<Record<string, { name: string; avatar?: string }>> {
   if (!ownerIds.length) return {};
-  // security definer RPC, а не select из view — читает профили в обход RLS,
-  // иначе чужие id (не свой и не админский) возвращались бы пустыми
   const { data } = await supabase.rpc('get_public_profiles', { p_ids: ownerIds });
   const map: Record<string, { name: string; avatar?: string }> = {};
   for (const r of (data ?? []) as { id: string; name: string; avatar: string | null }[]) map[r.id] = { name: r.name, avatar: r.avatar ?? undefined };
@@ -125,7 +109,6 @@ export const galleryApi = {
     const [authors, ratings] = await Promise.all([authorsFor([data.owner_id]), ratingsFor([id], userId)]);
     return toGallery(data, authors, ratings);
   },
-  /** Есть ли в галерее такой же пак другого автора (защита от перезаливки чужих паков) */
   async isCopyOfOthers(ownerId: string, p: Pick<Pack, 'textures' | 'icon'>) {
     const hash = fingerprint(p);
     const { data } = await supabase.from('packs').select('owner_id,textures,icon').eq('hidden', false).eq('blocked', false);
@@ -133,9 +116,7 @@ export const galleryApi = {
       .some((g) => g.owner_id !== ownerId && fingerprint({ textures: g.textures, icon: g.icon ?? undefined }) === hash);
   },
   async countDownload(id: string) { await supabase.rpc('increment_downloads', { p_id: id }); },
-  /** Вызывается со страницы /pack/:id — просмотры карточек и сетки не считаются */
   async countView(id: string) { await supabase.rpc('increment_views', { p_id: id }); },
-  /** Оценка 1–5. Свой пак оценить нельзя (проверяется RLS-политикой на сервере); повторная оценка заменяет прежнюю, 0 — убрать */
   async rate(packId: string, userId: string, stars: number) {
     if (!Number.isInteger(stars) || stars < 0 || stars > 5) throw new Error('bad-rating');
     if (stars === 0) {
@@ -149,8 +130,6 @@ export const galleryApi = {
     }
   },
 
-  /* ---------- Модерация (вызывается только из админ-панели; сервер ещё раз проверяет is_admin()) ---------- */
-  /** Паки, снятые с публикации — для списка в админ-панели (с названием и автором) */
   async blocked(): Promise<GalleryPack[]> {
     const { data } = await supabase.from('packs').select('*').eq('blocked', true);
     const rows = (data ?? []) as PackRow[];
@@ -159,7 +138,6 @@ export const galleryApi = {
   },
   async block(id: string) { await supabase.rpc('admin_set_pack_blocked', { p_pack_id: id, p_blocked: true }); },
   async unblock(id: string) { await supabase.rpc('admin_set_pack_blocked', { p_pack_id: id, p_blocked: false }); },
-  /** Скриншоты, ждущие проверки — для вкладки модерации */
   async pendingScreenshots(): Promise<{ pack: GalleryPack; shot: Screenshot }[]> {
     const { data } = await supabase.from('packs').select('*');
     const rows = (data ?? []) as PackRow[];
@@ -168,10 +146,8 @@ export const galleryApi = {
     for (const row of rows) for (const shot of row.screenshots ?? []) if (shot.status === 'pending') out.push({ pack: toGallery(row, authors, {}), shot });
     return out;
   },
-  /** Решение модератора по скриншоту: approved — виден всем, rejected — скрыт из галереи навсегда */
   async reviewScreenshot(packId: string, shotId: string, status: 'approved' | 'rejected') {
     await supabase.rpc('admin_review_screenshot', { p_pack_id: packId, p_shot_id: shotId, p_status: status });
   },
-  /** Удаление аккаунта: на сервере каскад (profiles → packs/ratings/follows) уже снёс всё — оставлено для совместимости вызова */
   async removeUser(_userId: string) {},
 };

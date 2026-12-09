@@ -10,7 +10,6 @@ import { Lightbox } from '../../components/Lightbox';
 import { toast } from '../../components/Toast';
 import { useT } from '../../i18n';
 
-/** Управление скриншотами пака: показываются в галерее вместо автопревью после проверки модератором */
 function Screenshots({ pack }: { pack: Pack }) {
   const t = useT();
   const addScreenshot = usePacks((s) => s.addScreenshot);
@@ -55,7 +54,6 @@ function Screenshots({ pack }: { pack: Pack }) {
   );
 }
 
-/** Настройки пака: имя, описание, версия, pack.png и вид в меню игры */
 export function PackPanel({ pack, onExport, exporting }: { pack: Pack; onExport(): void; exporting: boolean }) {
   const t = useT();
   const patch = usePacks((s) => s.patch);

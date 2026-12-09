@@ -7,13 +7,8 @@ import { isDesktop } from '../lib/platform';
 import { useT } from '../i18n';
 
 const POLL_MS = 2000;
-const POLL_MAX = 30; // ~1 минута
+const POLL_MAX = 30;
 
-/**
- * Сюда приложение переходит после события checkout.completed от Paddle.
- * Тариф здесь НЕ меняется: Pro ставит вебхук на сервере. Страница лишь
- * перечитывает профиль, пока вебхук не отработает.
- */
 export function Welcome() {
   const t = useT();
   const navigate = useNavigate();
@@ -27,11 +22,11 @@ export function Welcome() {
     let tries = 0;
     const timer = setInterval(async () => {
       tries++;
-      await useAuth.getState().update({}).catch(() => {}); // пустой патч = перечитать профиль
+      await useAuth.getState().update({}).catch(() => {});
       if (useAuth.getState().user?.plan === 'pro') {
         clearInterval(timer);
         sessionStorage.removeItem('rpm.checkout.completed');
-        usePacks.getState().resync(); // публичность паков зависит от тарифа
+        usePacks.getState().resync();
       } else if (tries >= POLL_MAX) {
         clearInterval(timer);
         setSlow(true);
