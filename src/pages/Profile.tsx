@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera, Check, Copy, Crown, Download, Pencil, Plus, Search, Trash2, Layers, Clock, PackageOpen, X, Globe2, CalendarClock, Lock, LockOpen, EyeOff, ExternalLink,
-  Loader2, Settings2, Handshake,
+  Settings2, Handshake,
 } from 'lucide-react';
 import { PartnerPanel } from '../components/PartnerPanel';
 import { AppHeader } from '../components/AppHeader';
@@ -18,7 +18,8 @@ import { AccountSettings } from '../components/AccountSettings';
 import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { AuthError, canCreate, createdToday, DAILY_LIMIT, NICK_MAX, NICK_MIN, PRO_PRICE, useAuth } from '../lib/auth';
-import { openCustomerPortal } from '../lib/paddle';
+import { manageSubscription, SubscriptionState } from '../lib/paddle';
+import { SubscriptionModal, subscriptionLine } from '../components/SubscriptionModal';
 import { exportPack, isVisible, Pack, usePacks } from '../lib/packs';
 import { cmpVersion } from '../lib/versions';
 import { scaleDataURL } from '../lib/textures';
@@ -45,9 +46,20 @@ export function Profile() {
   const [confirmDel, setConfirmDel] = useState<Pack | null>(null);
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
-  const [portalBusy, setPortalBusy] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+  const [subState, setSubState] = useState<SubscriptionState | null>(null);
+  const [subFailed, setSubFailed] = useState(false);
   const [tab, setTab] = useState<'packs' | 'partner'>('packs');
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const loadSub = useCallback(async () => {
+    setSubFailed(false);
+    try { setSubState(await manageSubscription('info')); } catch { setSubFailed(true); }
+  }, []);
+  useEffect(() => {
+    if (user.plan === 'pro') loadSub();
+  }, [user.id, user.plan, loadSub]);
+  const canManage = user.plan === 'pro' && (!user.partner || !!subState?.subscription);
 
   const versions = useMemo(() => Array.from(new Set(packs.map((p) => p.version))).sort((a, b) => cmpVersion(b, a)), [packs]);
   const totalTextures = packs.reduce((n, p) => n + Object.keys(p.textures).length, 0);
@@ -104,17 +116,6 @@ export function Profile() {
     if (await exportPack(p)) toast(t('profile.saved', { name: p.name }));
   }
 
-  async function manageSubscription() {
-    if (portalBusy) return;
-    setPortalBusy(true);
-    try { await openCustomerPortal(); }
-    catch (ex) {
-      const code = ex instanceof Error ? ex.message : '';
-      toast(t(code === 'no_customer' ? 'profile.manageSubscriptionNoCustomer' : 'profile.manageSubscriptionError'), 'err');
-    }
-    finally { setPortalBusy(false); }
-  }
-
   const lastEdit = packs.length ? Math.max(...packs.map((p) => p.updatedAt)) : 0;
 
   return (
@@ -153,9 +154,9 @@ export function Profile() {
                 : user.plan === 'pro'
                   ? <span className="chip chip-gold"><Crown /> {t('profile.planPro')}</span>
                   : <span className="chip">{t('profile.planFree')}</span>}
-              {user.plan === 'pro' && !user.partner && (
-                <button className="btn btn-ghost btn-sm" disabled={portalBusy} onClick={manageSubscription}>
-                  {portalBusy ? <Loader2 className="spin" /> : <Settings2 />} {t('profile.manageSubscription')}
+              {canManage && (
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSubOpen(true); loadSub(); }}>
+                  <Settings2 /> {t('profile.manageSubscription')}
                 </button>
               )}
               <div className="limit" title={t('limits.today', { used, max: limit })}>
@@ -163,6 +164,7 @@ export function Profile() {
               </div>
               <span className="faint"><CalendarClock className="inline-ico" /> {t('limits.today', { used: Math.min(used, limit), max: limit })}</span>
             </div>
+            {canManage && subState?.subscription && <p className="faint profile-renew">{subscriptionLine(t, subState)}</p>}
           </div>
 
           <ul className="profile-stats">
@@ -281,6 +283,9 @@ export function Profile() {
         <AccountSettings />
         <AppFooter />
       </div>
+
+      <SubscriptionModal open={subOpen} state={subState} failed={subFailed}
+        onClose={() => setSubOpen(false)} onChange={setSubState} onReload={loadSub} />
 
       <Modal open={!!confirmDel} onClose={() => setConfirmDel(null)} title={t('profile.deleteTitle')} width={440}>
         <p className="muted" style={{ marginTop: 0 }}>{t('profile.deleteText', { name: confirmDel?.name ?? '' })}</p>

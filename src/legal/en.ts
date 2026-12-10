@@ -91,10 +91,10 @@ export const legalEn: LegalSet = {
     title: 'Refund Policy',
     intro: 'In short: you can cancel any time, and if something goes wrong, we’ll give your money back.',
     sections: [
-      { h: '1. Cancelling Pro', p: ['You can cancel Pro at any time. You won’t be charged again, and Pro stays active until the end of the paid period.'] },
+      { h: '1. Cancelling Pro', p: ['You can cancel Pro at any time: profile → “Manage subscription” → “Turn off auto-renewal”. You won’t be charged again, and Pro stays active until the end of the paid period.'] },
       { h: '2. 14-day refunds', p: [
         'Pro is a digital service that starts as soon as you pay. When buying, you agree to immediate access and acknowledge that this may mean losing the statutory 14-day right of withdrawal.',
-        'Even so, if you haven’t used any Pro features within 14 days of your first payment, we’ll refund you in full — just contact support.',
+        'Even so, within 14 days of your first payment you can get a full refund right in your profile: “Manage subscription” → “Get a refund”. Pro switches off immediately and the subscription is canceled. The self-service refund is available once; for anything else, contact support.',
       ] },
       { h: '3. Daily limit reset', p: ['A {reset} limit reset is applied immediately, so it can’t be refunded once used — unless there was a technical error.'] },
       { h: '4. Errors and double charges', p: ['If you were charged twice, Pro didn’t activate or the reset didn’t work, we’ll refund you or fix the problem.'] },

@@ -21,6 +21,7 @@
 .icon-link svg { width: 18px; height: 18px; }
 .name-edit { display: flex; gap: 8px; max-width: 420px; }
 .profile-plan { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.profile-renew { margin: 8px 0 0; font-size: 13px; }
 .limit { display: flex; gap: 3px; }
 .limit i { width: 14px; height: 10px; background: var(--surface-3); }
 .limit i.on { background: var(--grass); }

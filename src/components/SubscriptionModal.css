@@ -1,0 +1,6 @@
+.sub-status { margin: 0 0 6px; font-weight: 600; font-size: 15px; }
+.sub-text { margin: 8px 0 0; line-height: 1.5; }
+.sub-loading { display: flex; justify-content: center; margin: 12px 0; }
+.sub-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.sub-confirm { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
+.sub-hint { margin: 0; font-size: 12.5px; text-align: center; }

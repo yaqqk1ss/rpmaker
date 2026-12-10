@@ -89,11 +89,15 @@ Deno.serve(async (req) => {
     if (!profile) return json(200, { ignored: 'unknown_subscription' });
 
     const { data: updated, error } = await db.from('profiles')
-      .update({ plan: 'free', paddle_subscription_status: 'refunded', paddle_updated_at: event.occurred_at })
+      .update({ plan: 'free', paddle_subscription_status: 'refunded', paddle_subscription_id: null, paddle_updated_at: event.occurred_at })
       .eq('id', profile.id)
       .or(`paddle_updated_at.is.null,paddle_updated_at.lt.${event.occurred_at}`)
       .select('id');
     if (error) { console.error(error); return json(500, { error: 'db_write' }); }
+    if (updated?.length) {
+      const { error: ledgerErr } = await db.from('partner_ledger').delete().eq('referred_id', profile.id).eq('kind', 'pro');
+      if (ledgerErr) console.error(ledgerErr);
+    }
     return json(200, { ok: true, applied: !!updated?.length, revoked: true });
   }
 

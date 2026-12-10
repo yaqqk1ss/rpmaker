@@ -74,8 +74,14 @@ export async function openResetCheckout(user: { id: string; email: string }) {
   });
 }
 
-export async function openCustomerPortal() {
-  const { data, error } = await supabase.functions.invoke<{ url?: string }>('paddle-portal');
+export interface SubscriptionState {
+  subscription: { status: string; autoRenew: boolean; nextBilledAt: string | null; endsAt: string | null } | null;
+  refund?: { eligible: boolean; done: boolean; until: string | null };
+  cancelFailed?: boolean;
+}
+
+async function invokePortal<T>(action: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>('paddle-portal', { body: { action } });
   if (error) {
     let code = 'portal_failed';
     if (error instanceof FunctionsHttpError) {
@@ -83,6 +89,24 @@ export async function openCustomerPortal() {
     }
     throw new Error(code);
   }
-  if (!data?.url) throw new Error('portal_failed');
-  window.open(data.url, '_blank', 'noopener');
+  if (!data) throw new Error('portal_failed');
+  return data;
+}
+
+export async function manageSubscription(action: 'info' | 'cancel' | 'resume' | 'refund'): Promise<SubscriptionState> {
+  const data = await invokePortal<SubscriptionState>(action);
+  if (!('subscription' in data)) throw new Error('portal_failed');
+  return data;
+}
+
+export async function openCustomerPortal() {
+  const win = window.open('', '_blank');
+  try {
+    const { url } = await invokePortal<{ url?: string }>('portal');
+    if (!url) throw new Error('portal_failed');
+    if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
+  } catch (e) {
+    win?.close();
+    throw e;
+  }
 }
