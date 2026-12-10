@@ -207,7 +207,8 @@ export const en: typeof ru = {
     autosave: 'Everything is saved automatically',
     removeTitle: 'Remove texture?', removeText: '“{name}” will leave the pack along with your edits. The game will show the original again.', removeBtn: 'Remove',
     removeAria: 'Remove {name}', removeTip: 'Remove from pack',
-    toolNames: { pencil: 'Brush', eraser: 'Eraser', fill: 'Fill', picker: 'Color picker', line: 'Line', rect: 'Rectangle', shade: 'Light / shade (LMB / RMB)', replace: 'Replace color' },
+    selectHint: 'Drag inside to move · Ctrl+drag to copy · Ctrl+C/X/V', copied: 'Copied',
+    toolNames: { pencil: 'Brush', eraser: 'Eraser', fill: 'Fill', picker: 'Color picker', line: 'Line', rect: 'Rectangle', shade: 'Light / shade (LMB / RMB)', replace: 'Replace color', select: 'Select' },
     replace: {
       from: 'Replace', fromTip: 'Color to replace — left-click the drawing', toTip: 'Replace with — the primary color (right-click the drawing to take it from the image)',
       tol: 'Tolerance {p}%', tolTip: 'How similar colors are replaced too', tolAria: 'Color replace tolerance',

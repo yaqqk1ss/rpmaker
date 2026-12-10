@@ -37,6 +37,8 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const bufBelowRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
   const bufActiveRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
   const bufAboveRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  const bufFloatRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
+  const selDrag = useRef<{ mode: 'new' | 'move'; sx: number; sy: number; px: number; py: number; ox: number; oy: number; moved: boolean } | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [hoverHandle, setHoverHandle] = useState<Corner | null>(null);
   const [panning, setPanning] = useState(false);
@@ -63,6 +65,8 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const mirror = useEditor((s) => s.mirror);
   const replaceFrom = useEditor((s) => s.replaceFrom);
   const replaceTol = useEditor((s) => s.replaceTol);
+  const selection = useEditor((s) => s.selection);
+  const floating = useEditor((s) => s.floating);
 
   useEffect(() => { if (!moveActive) setHoverHandle(null); }, [moveActive]);
   useEffect(() => { moveBase.current = null; moveTotal.current = { dx: 0, dy: 0 }; }, [moveActive, activeLayerId]);
@@ -153,6 +157,13 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       }
     }
 
+    if (floating && !dragging && !showOriginal) {
+      const fc = bufFloatRef.current;
+      fc.width = floating.buf.w; fc.height = floating.buf.h;
+      fc.getContext('2d')!.putImageData(toImageData(floating.buf), 0, 0);
+      ctx.drawImage(fc, floating.x * zoom, floating.y * zoom, floating.buf.w * zoom, floating.buf.h * zoom);
+    }
+
     const st = stroke.current;
     if (st?.preview.length) {
       ctx.fillStyle = st.button === 2 ? 'rgba(255,255,255,0.5)' : `rgba(${primary[0]},${primary[1]},${primary[2]},${Math.max(0.35, primary[3] / 255)})`;
@@ -182,6 +193,19 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       ctx.setLineDash([]);
     }
 
+    if (selection && !dragging && !showOriginal) {
+      const sx = selection.x * zoom + 0.5, sy = selection.y * zoom + 0.5, sw = selection.w * zoom - 1, sh = selection.h * zoom - 1;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#fff';
+      ctx.strokeRect(sx, sy, sw, sh);
+      ctx.strokeStyle = '#000';
+      ctx.lineDashOffset = 5;
+      ctx.strokeRect(sx, sy, sw, sh);
+      ctx.lineDashOffset = 0;
+      ctx.setLineDash([]);
+    }
+
     if (tool === 'replace' && replaceFrom && pixels && !dragging && !showOriginal) {
       const hits = matchColor(pixels, replaceFrom, replaceTol);
       ctx.fillStyle = 'rgba(255,95,193,0.42)';
@@ -194,13 +218,13 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       }
     }
 
-    if (hover && !showOriginal) {
+    if (hover && !showOriginal && tool !== 'select') {
       const pts = tool === 'fill' || tool === 'picker' || tool === 'replace' ? [hover] : brush(hover[0], hover[1], tool === 'line' || tool === 'rect' ? 1 : size);
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       for (const [x, y] of pts) ctx.strokeRect(x * zoom + 1, y * zoom + 1, zoom - 2, zoom - 2);
     }
-  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror, moveActive, hoverHandle, replaceFrom, replaceTol]);
+  }, [pixels, original, layers, showOriginal, zoom, grid, hover, tool, size, primary, mirror, moveActive, hoverHandle, replaceFrom, replaceTol, selection, floating]);
 
   useEffect(render, [render, rev]);
 
@@ -378,6 +402,18 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     const activeTool = e.altKey ? 'picker' : st.tool;
 
     if (activeTool === 'picker') { pick(x, y, button); return; }
+    if (activeTool === 'select') {
+      const fl = st.floating;
+      const rect = fl ? { x: fl.x, y: fl.y, w: fl.buf.w, h: fl.buf.h } : st.selection;
+      if (rect && x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h) {
+        if (!fl) st.liftSelection(e.ctrlKey || e.metaKey);
+        selDrag.current = { mode: 'move', sx: x, sy: y, px: e.clientX, py: e.clientY, ox: rect.x, oy: rect.y, moved: false };
+      } else {
+        st.clearSelection();
+        selDrag.current = { mode: 'new', sx: Math.max(0, Math.min(pixels.w - 1, x)), sy: Math.max(0, Math.min(pixels.h - 1, y)), px: e.clientX, py: e.clientY, ox: 0, oy: 0, moved: false };
+      }
+      return;
+    }
     if (activeTool === 'replace') {
       if (x < 0 || y < 0 || x >= pixels.w || y >= pixels.h) return;
       const c = getPx(pixels, x, y);
@@ -413,6 +449,18 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (moveActive) setHoverHandle(handleAt(e));
     const [x, y] = toCell(e);
     setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
+    const sd = selDrag.current;
+    if (sd) {
+      if (!sd.moved && Math.hypot(e.clientX - sd.px, e.clientY - sd.py) < 3) return;
+      sd.moved = true;
+      if (sd.mode === 'move') {
+        useEditor.getState().moveFloating(sd.ox + x - sd.sx, sd.oy + y - sd.sy);
+      } else {
+        const cx = Math.max(0, Math.min(pixels.w - 1, x)), cy = Math.max(0, Math.min(pixels.h - 1, y));
+        useEditor.getState().setSelection({ x: Math.min(sd.sx, cx), y: Math.min(sd.sy, cy), w: Math.abs(cx - sd.sx) + 1, h: Math.abs(cy - sd.sy) + 1 });
+      }
+      return;
+    }
     const st = stroke.current;
     if (!st) return;
     const s = useEditor.getState();
@@ -445,6 +493,12 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (pan.current) { endPan(); return; }
     if (move.current) { endMove(); return; }
     if (resize.current) { endResize(); return; }
+    if (selDrag.current) {
+      const sd = selDrag.current;
+      selDrag.current = null;
+      if (sd.mode === 'new' && !sd.moved) useEditor.getState().setSelection(null);
+      return;
+    }
     const st = stroke.current;
     if (!st) return;
     const s = useEditor.getState();
@@ -487,7 +541,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
   const activeCorner = resize.current?.corner ?? hoverHandle;
   const cursor = panning ? 'grabbing'
     : activeCorner ? resizeCursor[activeCorner]
-      : moveActive ? 'move' : tool === 'picker' || tool === 'replace' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
+      : moveActive ? 'move' : tool === 'select' ? (selection && hover && hover[0] >= selection.x && hover[1] >= selection.y && hover[0] < selection.x + selection.w && hover[1] < selection.y + selection.h ? 'move' : 'crosshair') : tool === 'picker' || tool === 'replace' ? 'copy' : tool === 'fill' ? 'cell' : 'crosshair';
 
   return (
     <div ref={wrapRef} className="canvas-wrap" onContextMenu={(e) => e.preventDefault()}>

@@ -371,3 +371,4 @@
 .pub-crown { color: var(--gold); }
 .pub-warn { color: var(--gold); }
 .pub-switch:disabled { cursor: progress; }
+.ed-hint { font-size: 12.5px; white-space: nowrap; }

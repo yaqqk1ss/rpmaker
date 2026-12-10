@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import { clonePixels, Pixels } from '../../lib/textures';
 
-export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade' | 'replace';
+export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade' | 'replace' | 'select';
 export type RGBA = [number, number, number, number];
 
 export interface Layer { id: string; name: string; pixels: Pixels; visible: boolean }
+
+export interface Sel { x: number; y: number; w: number; h: number }
+export interface Floating { buf: Pixels; x: number; y: number; snap: boolean }
 
 interface EditorState {
   tool: Tool;
@@ -30,6 +33,10 @@ interface EditorState {
   layers: Layer[];
   activeLayerId: string | null;
   moveActive: boolean;
+  selection: Sel | null;
+  floating: Floating | null;
+  clipboard: Pixels | null;
+  onCommit: (() => void) | null;
 
   set(p: Partial<EditorState>): void;
   open(path: string, pixels: Pixels, original: Pixels | null): void;
@@ -47,6 +54,15 @@ interface EditorState {
   setActiveLayer(id: string): void;
   toggleLayerVisible(id: string): void;
   upscaleAll(factor: number): void;
+  setSelection(sel: Sel | null): void;
+  selectAll(): void;
+  clearSelection(): void;
+  liftSelection(copy: boolean): void;
+  moveFloating(x: number, y: number): void;
+  commitFloating(): boolean;
+  copySelection(): boolean;
+  cutSelection(): boolean;
+  pasteClipboard(): boolean;
 }
 
 const MAX_HISTORY = 100;
@@ -77,10 +93,18 @@ export const useEditor = create<EditorState>((set, get) => ({
   layers: [],
   activeLayerId: null,
   moveActive: false,
+  selection: null,
+  floating: null,
+  clipboard: null,
+  onCommit: null,
 
-  set: (p) => set(p),
-  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, rev: get().rev + 1 }),
-  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false }),
+  set: (p) => {
+    if (get().floating && ((p.tool !== undefined && p.tool !== 'select') || p.moveActive)) get().commitFloating();
+    if (p.tool !== undefined && p.tool !== 'select') set({ selection: null });
+    set(p);
+  },
+  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null, rev: get().rev + 1 }),
+  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
 
   snapshot() {
     const { pixels, undoStack } = get();
@@ -90,6 +114,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   touch: () => set({ rev: get().rev + 1 }),
 
   undo() {
+    const fl = get().floating;
+    if (fl) {
+      set({ floating: null, selection: null });
+      if (!fl.snap) { get().touch(); return true; }
+    }
     const { pixels, undoStack, redoStack } = get();
     if (!pixels || !undoStack.length) return false;
     const prev = undoStack[undoStack.length - 1];
@@ -100,6 +129,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return true;
   },
   redo() {
+    if (get().floating) set({ floating: null, selection: null });
     const { pixels, undoStack, redoStack } = get();
     if (!pixels || !redoStack.length) return false;
     const next = redoStack[redoStack.length - 1];
@@ -110,6 +140,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return true;
   },
   replace(p) {
+    get().clearSelection();
     const cur = get().pixels;
     if (cur && cur.w === p.w && cur.h === p.h) { get().snapshot(); cur.data.set(p.data); get().touch(); return; }
     const next = clonePixels(p);
@@ -133,6 +164,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   addLayer(name, imgPixels) {
+    get().clearSelection();
     const st = get();
     if (!st.pixels || !st.path) return false;
     const base: Layer[] = st.layers.length ? st.layers : [{ id: 'base', name: 'base', pixels: st.pixels, visible: true }];
@@ -154,6 +186,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return clamped;
   },
   removeLayer(id) {
+    get().clearSelection();
     const { layers, activeLayerId } = get();
     if (layers.length < 2) return;
     const i = layers.findIndex((l) => l.id === id);
@@ -172,6 +205,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().touch();
   },
   setActiveLayer(id) {
+    get().clearSelection();
     const layer = get().layers.find((l) => l.id === id);
     if (!layer) return;
     set({ activeLayerId: id, pixels: layer.pixels, undoStack: [], redoStack: [] });
@@ -181,6 +215,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().touch();
   },
   upscaleAll(factor) {
+    get().clearSelection();
     const { pixels, layers, activeLayerId } = get();
     if (!pixels) return;
     if (!layers.length) { set({ pixels: upscale(pixels, factor), undoStack: [], redoStack: [], rev: get().rev + 1 }); return; }
@@ -188,7 +223,101 @@ export const useEditor = create<EditorState>((set, get) => ({
     const active = nextLayers.find((l) => l.id === activeLayerId) ?? nextLayers[nextLayers.length - 1];
     set({ layers: nextLayers, activeLayerId: active.id, pixels: active.pixels, undoStack: [], redoStack: [], rev: get().rev + 1 });
   },
+
+  setSelection: (selection) => set({ selection }),
+  selectAll() {
+    const p = get().pixels;
+    if (!p) return;
+    get().commitFloating();
+    set({ tool: 'select', moveActive: false, selection: { x: 0, y: 0, w: p.w, h: p.h } });
+  },
+  clearSelection() {
+    get().commitFloating();
+    if (get().selection) set({ selection: null });
+  },
+  liftSelection(copy) {
+    const { pixels, selection, floating } = get();
+    if (!pixels || !selection || floating) return;
+    get().snapshot();
+    const buf = extractRegion(pixels, selection);
+    if (!copy) clearRegion(pixels, selection);
+    set({ floating: { buf, x: selection.x, y: selection.y, snap: true } });
+    get().touch();
+  },
+  moveFloating(x, y) {
+    const fl = get().floating;
+    if (!fl || (fl.x === x && fl.y === y)) return;
+    set({ floating: { ...fl, x, y }, selection: { x, y, w: fl.buf.w, h: fl.buf.h } });
+  },
+  commitFloating() {
+    const { floating, pixels } = get();
+    if (!floating) return false;
+    if (!pixels) { set({ floating: null }); return false; }
+    if (!floating.snap) get().snapshot();
+    const { buf } = floating;
+    for (let y = 0; y < buf.h; y++) {
+      for (let x = 0; x < buf.w; x++) {
+        const i = (y * buf.w + x) * 4;
+        if (buf.data[i + 3] === 0) continue;
+        const dx = floating.x + x, dy = floating.y + y;
+        if (!inside(pixels, dx, dy)) continue;
+        blendPx(pixels, dx, dy, [buf.data[i], buf.data[i + 1], buf.data[i + 2], buf.data[i + 3]]);
+      }
+    }
+    set({ floating: null, selection: { x: floating.x, y: floating.y, w: buf.w, h: buf.h } });
+    get().touch();
+    get().onCommit?.();
+    return true;
+  },
+  copySelection() {
+    const { pixels, selection, floating } = get();
+    if (floating) { set({ clipboard: clonePixels(floating.buf) }); return true; }
+    if (!pixels || !selection) return false;
+    set({ clipboard: extractRegion(pixels, selection) });
+    return true;
+  },
+  cutSelection() {
+    const { pixels, selection, floating } = get();
+    if (!get().copySelection()) return false;
+    if (floating) { set({ floating: null, selection: null }); get().touch(); return true; }
+    if (!pixels || !selection) return false;
+    get().snapshot();
+    clearRegion(pixels, selection);
+    set({ selection: null });
+    get().touch();
+    return true;
+  },
+  pasteClipboard() {
+    const { clipboard, pixels } = get();
+    if (!clipboard || !pixels) return false;
+    get().commitFloating();
+    set({ tool: 'select', moveActive: false, floating: { buf: clonePixels(clipboard), x: 0, y: 0, snap: false }, selection: { x: 0, y: 0, w: clipboard.w, h: clipboard.h } });
+    get().touch();
+    return true;
+  },
 }));
+
+export function extractRegion(p: Pixels, r: Sel): Pixels {
+  const out: Pixels = { w: r.w, h: r.h, data: new Uint8ClampedArray(r.w * r.h * 4) };
+  for (let y = 0; y < r.h; y++) {
+    for (let x = 0; x < r.w; x++) {
+      const sx = r.x + x, sy = r.y + y;
+      if (sx < 0 || sy < 0 || sx >= p.w || sy >= p.h) continue;
+      const s = (sy * p.w + sx) * 4, d = (y * r.w + x) * 4;
+      out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
+    }
+  }
+  return out;
+}
+
+export function clearRegion(p: Pixels, r: Sel) {
+  for (let y = Math.max(0, r.y); y < Math.min(p.h, r.y + r.h); y++) {
+    for (let x = Math.max(0, r.x); x < Math.min(p.w, r.x + r.w); x++) {
+      const i = (y * p.w + x) * 4;
+      p.data[i] = 0; p.data[i + 1] = 0; p.data[i + 2] = 0; p.data[i + 3] = 0;
+    }
+  }
+}
 
 export function idx(p: Pixels, x: number, y: number) { return (y * p.w + x) * 4; }
 export function inside(p: Pixels, x: number, y: number) { return x >= 0 && y >= 0 && x < p.w && y < p.h; }

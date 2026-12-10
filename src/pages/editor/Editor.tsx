@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect,
 } from 'lucide-react';
 import { exportPack, usePacks } from '../../lib/packs';
 import { useAuth } from '../../lib/auth';
@@ -38,6 +38,7 @@ const TOOLS: { id: Tool; icon: typeof Brush; key: string; code: string }[] = [
   { id: 'rect', icon: Square, key: 'U', code: 'KeyU' },
   { id: 'shade', icon: SunMoon, key: 'S', code: 'KeyS' },
   { id: 'replace', icon: Replace, key: 'R', code: 'KeyR' },
+  { id: 'select', icon: BoxSelect, key: 'V', code: 'KeyV' },
 ];
 
 function isTyping(el: EventTarget | null): boolean {
@@ -97,17 +98,26 @@ export function Editor() {
     if (pack?.locked) { toast(t('editor.locked'), 'info'); navigate('/profile', { replace: true }); }
   }, [pack?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const flushSave = useCallback(() => {
+    clearTimeout(saveTimer.current);
+    const { pixels, layers, path } = useEditor.getState();
+    if (!pixels || !path || !id) return;
+    const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
+    setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
+  }, [id, setTexture]);
+
   const openTexture = useCallback(async (path: string) => {
     const p = usePacks.getState().packs.find((x) => x.id === id);
     const entry = p?.textures[path];
     if (!entry) return;
+    if (useEditor.getState().commitFloating()) flushSave();
     const [pixels, orig] = await Promise.all([
       loadPixels(entry.data),
       catalog ? readBase(catalog, path).then((d) => (d ? loadPixels(d) : null)) : Promise.resolve(null),
     ]);
     useEditor.getState().open(path, pixels, orig);
     setShowOriginal(false);
-  }, [id, catalog]);
+  }, [id, catalog, flushSave]);
 
   useEffect(() => {
     const first = pack && Object.keys(pack.textures).sort()[0];
@@ -136,6 +146,11 @@ export function Editor() {
       }
     }
   }, [id, setTexture]);
+
+  useEffect(() => {
+    useEditor.setState({ onCommit: save });
+    return () => useEditor.setState({ onCommit: null });
+  }, [save]);
 
   async function addTextures(paths: string[]) {
     if (!catalog || !id) return;
@@ -206,6 +221,10 @@ export function Editor() {
         else if (c === 'KeyS') { e.preventDefault(); toast(t('editor.autosave'), 'info'); }
         else if (c === 'KeyE') { e.preventDefault(); doExport(); }
         else if (c === 'KeyT') { e.preventDefault(); if (!e.repeat) s.set({ moveActive: !s.moveActive }); }
+        else if (c === 'KeyC') { if (s.selection) { e.preventDefault(); if (s.copySelection()) toast(t('editor.copied'), 'info'); } }
+        else if (c === 'KeyX') { if (s.selection) { e.preventDefault(); if (s.cutSelection()) { toast(t('editor.copied'), 'info'); save(); } } }
+        else if (c === 'KeyV') { if (s.clipboard && s.pixels) { e.preventDefault(); s.pasteClipboard(); } }
+        else if (c === 'KeyA') { if (s.pixels) { e.preventDefault(); s.selectAll(); } }
         return;
       }
       if (e.altKey) return;
@@ -214,7 +233,9 @@ export function Editor() {
       if (c === 'KeyX') { if (!e.repeat) s.set({ primary: s.secondary, secondary: s.primary }); }
       else if (c === 'KeyM') { if (!e.repeat) s.set({ mirror: !s.mirror }); }
       else if (c === 'KeyT') { if (!e.repeat) s.set({ grid: !s.grid }); }
-      else if (c === 'Escape') s.set({ moveActive: false });
+      else if (c === 'Escape') { s.set({ moveActive: false }); s.clearSelection(); }
+      else if (c === 'Enter' || c === 'NumpadEnter') { if (s.selection) s.clearSelection(); }
+      else if (c === 'Delete' || c === 'Backspace') { if (s.selection && s.cutSelection()) save(); }
       else if (c === 'Equal' || c === 'NumpadAdd') s.set({ zoom: s.zoom >= 1 ? Math.min(64, s.zoom + 2) : Math.min(1, s.zoom * 2) });
       else if (c === 'Minus' || c === 'NumpadSubtract') s.set({ zoom: s.zoom > 2 ? s.zoom - 2 : Math.max(MIN_ZOOM, s.zoom / 2) });
       else if (c === 'BracketLeft') s.set({ size: Math.max(1, s.size - 1) });
@@ -344,6 +365,7 @@ export function Editor() {
                   </label>
                 )}
                 {ed.tool === 'replace' && <ReplaceOptions onApplied={save} />}
+                {ed.tool === 'select' && !ed.moveActive && <span className="faint ed-hint">{t('editor.selectHint')}</span>}
                 <button className={`ed-chipbtn ${ed.mirror ? 'on' : ''}`} onClick={() => ed.set({ mirror: !ed.mirror })} aria-pressed={ed.mirror} title={t('editor.mirrorTip')}>
                   <FlipHorizontal2 /> {t('editor.mirror')}
                 </button>
