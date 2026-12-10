@@ -37,6 +37,7 @@ interface EditorState {
   floating: Floating | null;
   clipboard: Pixels | null;
   onCommit: (() => void) | null;
+  histories: Record<string, { undo: Uint8ClampedArray[]; redo: Uint8ClampedArray[] }>;
 
   set(p: Partial<EditorState>): void;
   open(path: string, pixels: Pixels, original: Pixels | null): void;
@@ -66,6 +67,7 @@ interface EditorState {
 }
 
 const MAX_HISTORY = 100;
+const MAX_HISTORIES = 30;
 export const MAX_BRUSH_SIZE = 32;
 export const MIN_ZOOM = 0.25;
 export const MAX_LAYER_DIM = 2048;
@@ -97,14 +99,32 @@ export const useEditor = create<EditorState>((set, get) => ({
   floating: null,
   clipboard: null,
   onCommit: null,
+  histories: {},
 
   set: (p) => {
     if (get().floating && ((p.tool !== undefined && p.tool !== 'select') || p.moveActive)) get().commitFloating();
     if (p.tool !== undefined && p.tool !== 'select') set({ selection: null });
     set(p);
   },
-  open: (path, pixels, original) => set({ path, pixels, original, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null, rev: get().rev + 1 }),
-  close: () => set({ path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
+  open: (path, pixels, original) => {
+    const cur = get();
+    const histories = { ...cur.histories };
+    if (cur.path && cur.pixels && cur.layers.length < 2 && (cur.undoStack.length || cur.redoStack.length)) {
+      delete histories[cur.path];
+      histories[cur.path] = { undo: cur.undoStack, redo: cur.redoStack };
+      const keys = Object.keys(histories);
+      for (const k of keys.slice(0, Math.max(0, keys.length - MAX_HISTORIES))) delete histories[k];
+    }
+    const saved = histories[path];
+    const ok = saved && saved.undo.concat(saved.redo).every((d) => d.length === pixels.data.length);
+    delete histories[path];
+    set({
+      path, pixels, original, histories,
+      undoStack: ok ? saved.undo : [], redoStack: ok ? saved.redo : [],
+      layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null, rev: cur.rev + 1,
+    });
+  },
+  close: () => set({ histories: {}, path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
 
   snapshot() {
     const { pixels, undoStack } = get();

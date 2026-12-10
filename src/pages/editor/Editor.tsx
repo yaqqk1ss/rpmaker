@@ -77,6 +77,7 @@ export function Editor() {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const pngRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number>(undefined);
+  const savePending = useRef(false);
 
   useEffect(() => { useVersions.getState().load(); }, []);
   useEffect(() => {
@@ -100,6 +101,8 @@ export function Editor() {
 
   const flushSave = useCallback(() => {
     clearTimeout(saveTimer.current);
+    savePending.current = false;
+    setSaved('saved');
     const { pixels, layers, path } = useEditor.getState();
     if (!pixels || !path || !id) return;
     const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
@@ -107,10 +110,11 @@ export function Editor() {
   }, [id, setTexture]);
 
   const openTexture = useCallback(async (path: string) => {
+    const committed = useEditor.getState().commitFloating();
+    if (committed || savePending.current) flushSave();
     const p = usePacks.getState().packs.find((x) => x.id === id);
     const entry = p?.textures[path];
     if (!entry) return;
-    if (useEditor.getState().commitFloating()) flushSave();
     const [pixels, orig] = await Promise.all([
       loadPixels(entry.data),
       catalog ? readBase(catalog, path).then((d) => (d ? loadPixels(d) : null)) : Promise.resolve(null),
@@ -128,7 +132,9 @@ export function Editor() {
   const save = useCallback(() => {
     setSaved('saving');
     clearTimeout(saveTimer.current);
+    savePending.current = true;
     saveTimer.current = window.setTimeout(() => {
+      savePending.current = false;
       const { pixels, layers, path } = useEditor.getState();
       if (!pixels || !path || !id) return;
       const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
