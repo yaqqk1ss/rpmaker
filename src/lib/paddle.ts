@@ -4,7 +4,10 @@ import { supabase } from './supabaseClient';
 
 const ENVS: Environments[] = ['sandbox', 'production'];
 
-export const RESET_PRICE_ID = 'pri_01m98ynjgfpf81vz83zsahksam';
+const RESET_PRICE_IDS: Record<Environments, string> = {
+  sandbox: 'pri_01m98ynjgfpf81vz83zsahksam',
+  production: 'pri_01m9dy528x2f9k520a6wm59s0a',
+};
 
 export function paddleConfig(): { environment: Environments; token: string } {
   const environment = import.meta.env.VITE_PADDLE_ENV as Environments | undefined;
@@ -64,7 +67,7 @@ export async function openCheckout(priceId: string, user?: { id: string; email: 
 export async function openResetCheckout(user: { id: string; email: string }) {
   const paddle = await getPaddle();
   paddle.Checkout.open({
-    items: [{ priceId: RESET_PRICE_ID, quantity: 1 }],
+    items: [{ priceId: RESET_PRICE_IDS[paddleConfig().environment], quantity: 1 }],
     customer: { email: user.email },
     customData: { userId: user.id, purpose: 'quota_reset' },
     settings: { displayMode: 'overlay', variant: 'one-page' },

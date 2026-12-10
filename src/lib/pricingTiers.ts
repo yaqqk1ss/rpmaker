@@ -15,6 +15,7 @@ const TIERS: Record<Environments, Tier[]> = {
     { name: 'Pro', plan: 'pro', i18nKey: 'pro', priceId: { month: 'pri_01m98r045jm3eh6qzx2xwg6r8z' } },
   ],
   production: [
+    { name: 'Pro', plan: 'pro', i18nKey: 'pro', priceId: { month: 'pri_01m9dy26fs8rhjjetw6jqgzh6y' } },
   ],
 };
 

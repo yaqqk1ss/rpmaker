@@ -11,7 +11,7 @@ const HANDLED = new Set([
 ]);
 const PRO_STATUSES = new Set(['active', 'trialing']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const RESET_PRICE_ID = 'pri_01m98ynjgfpf81vz83zsahksam';
+const RESET_PRICE_IDS = new Set(['pri_01m98ynjgfpf81vz83zsahksam', 'pri_01m9dy528x2f9k520a6wm59s0a']);
 
 const enc = new TextEncoder();
 
@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
   const subscriptionId = isTxn ? d.subscription_id : d.id;
 
   if (isTxn && !subscriptionId) {
-    const boughtReset = (d.items ?? []).some((it) => it.price?.id === RESET_PRICE_ID);
+    const boughtReset = (d.items ?? []).some((it) => RESET_PRICE_IDS.has(it.price?.id ?? ''));
     if (!boughtReset) return json(200, { ignored: 'not_a_subscription' });
 
     const cd = d.custom_data ?? {};
