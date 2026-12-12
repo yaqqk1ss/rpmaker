@@ -8,6 +8,7 @@ import { RefreshButton } from '../components/RefreshButton';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { FollowButton } from '../components/FollowButton';
 import { Avatar } from '../components/Avatar';
+import { UserBadge } from '../components/Cosmetics';
 import { RatingChip, StarInput } from '../components/Stars';
 import { toast } from '../components/Toast';
 import { AppFooter } from '../components/Legal';
@@ -134,8 +135,8 @@ export function PackView() {
                 <p>{pack.description || t('common.noDescription')}</p>
                 <span className="gal-meta-line">
                   <Link to={`/u/${pack.ownerId}`} className="gal-author">
-                    <Avatar user={{ id: pack.ownerId, name: pack.author, avatar: pack.authorAvatar }} size={20} />
-                    {own ? t('gallery.you') : t('gallery.by', { name: pack.author })}
+                    <Avatar user={{ id: pack.ownerId, name: pack.author, avatar: pack.authorAvatar, frame: pack.authorFrame }} size={20} />
+                    {own ? t('gallery.you') : t('gallery.by', { name: pack.author })}<UserBadge id={pack.authorBadge} size={14} />
                   </Link>
                   · {t('gallery.published', { time: ago(pack.publishedAt, t) })}
                 </span>

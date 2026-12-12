@@ -145,6 +145,8 @@ export const ru = {
       got: '+{n} px, серия {streak} дн.',
     },
     shop: {
+      cosmetics: 'Значки, рамки и выделение', badges: 'Значки', frames: 'Рамки аватара', itemBought: '«{name}» куплено и надето',
+      noItems: 'Магазин пока пуст', worn: 'Надето', wear: 'Надеть',
       title: 'Обмен на Pro', week: 'Pro на неделю', month: 'Pro на месяц', buy: 'Обменять',
       have: 'Pro за пиксели до {date}', proSub: 'У вас уже Pro по подписке, обменивать пиксели пока не нужно. Они подождут.',
       missing: 'Не хватает {n} px', stock: 'Больше {days} дн. Pro про запас накопить нельзя',
@@ -166,12 +168,34 @@ export const ru = {
       votesLeft: 'Ваших голосов: {used} из {cap}. За каждый голос +{reward} px.', noEntries: 'Пока никто не участвует.',
       vote: 'Голос', votedShort: 'Отдан', voted: 'Голос учтён', votedReward: 'Голос учтён, +{n} px', ownEntry: 'Это ваш пак', entered: 'Вы участвуете в конкурсе',
     },
+    ach: {
+      title: 'Достижения', got: 'Достижение «{name}»: +{n} px', soon: 'скоро',
+      first_pack: 'Первый пак', first_packHint: 'Создайте свой первый пак с текстурами',
+      first_export: 'Первый экспорт', first_exportHint: 'Скачайте пак или установите его в игру',
+      first_collab: 'Первая совместная сессия', first_collabHint: 'Появится вместе с совместным редактированием',
+    },
+    invite: {
+      title: 'Пригласить друга', text: 'Отправьте ссылку другу. Когда он зарегистрируется, подтвердит почту и создаст свой первый пак, вы получите +{n} px.',
+      link: 'Ваша ссылка-приглашение', copied: 'Ссылка скопирована', stats: 'Зарегистрировалось по ссылке: {invited}. Наград получено: {rewarded} из {cap}.',
+    },
+    items: {
+      pickaxe: 'Кирка', heart: 'Сердце', creeper: 'Крипер', sword: 'Меч', flame: 'Пламя', gem: 'Алмаз', emerald: 'Изумруд', star: 'Звезда',
+      grass: 'Трава', lapis: 'Лазурит', redstone: 'Редстоун', gold: 'Золото', amethyst: 'Аметист', diamond: 'Алмазная', rainbow: 'Радуга',
+    },
+    highlight: {
+      chip: 'Выделен', title: 'Выделить пак в галерее',
+      text: 'Выделенный пак на сутки встаёт в галерее выше остальных и получает золотую рамку. Выделение можно продлевать, но не больше чем на {hours} ч вперёд.',
+      noPacks: 'Нужен ваш опубликованный пак: не скрытый и не копия из галереи.', pick: 'Пак', buy: 'На сутки за {n} px',
+      done: 'Пак выделен до {date}', until: 'Выделен до {date}', stock: 'Больше чем на {hours} ч вперёд выделить нельзя',
+    },
     history: { title: 'История', empty: 'Операций пока нет' },
     kind: {
+      achievement: 'Достижение', invite: 'Приглашённый друг', shop: 'Покупка', highlight: 'Выделение пака',
       daily: 'Ежедневный бонус', buyWeek: 'Pro на неделю', buyMonth: 'Pro на месяц', vote: 'Голос в конкурсе', contest: 'Приз конкурса',
       admin: 'Корректировка', reset: 'Обнуление', bulk: 'Подарок',
     },
     err: {
+      no_item: 'Такого товара нет', already_owned: 'Уже куплено', not_owned: 'Сначала купите это', not_available: 'Пока недоступно',
       failed: 'Не получилось, попробуйте ещё раз', not_authenticated: 'Войдите в аккаунт', forbidden: 'Недоступно', frozen: 'Кошелёк заморожен',
       insufficient: 'Не хватает пикселей', not_confirmed: 'Подтвердите почту, чтобы пользоваться этим', already_claimed: 'Бонус за сегодня уже забран',
       already_pro: 'У вас уже есть Pro по подписке', stock_limit: 'Запас Pro за пиксели уже максимальный', bad_plan: 'Неизвестный вариант', bad_ref: 'Повторите попытку',
@@ -552,7 +576,10 @@ export const ru = {
       cancelConfirm: 'Отменить «{title}»? Участники ничего не получат.', eventClosed: 'Конкурс завершён, победителей: {n}',
       disqualify: 'Исключить', restore: 'Вернуть', ledgerEmpty: 'Операций пока нет', byAdmin: 'админ {name}',
       cfgTitle: 'Экономика пикселей', cfgSaved: 'Настройки сохранены', cfgBad: 'Нужны целые неотрицательные числа',
+      shopTitle: 'Магазин значков и рамок', shopActive: 'В продаже', shopSaved: 'Товар сохранён', shopBadge: 'Значок', shopFrame: 'Рамка', shopPrice: 'Цена, px',
       cfg: {
+        rewardFirstPack: 'Достижение «Первый пак», px', rewardFirstExport: 'Достижение «Первый экспорт», px', rewardFirstCollab: 'Достижение «Первая совместная сессия», px',
+        rewardInvite: 'Награда за приглашённого друга, px', inviteCap: 'Наград за друзей на одного человека', priceHighlight: 'Выделение пака на сутки, px', maxHighlightHours: 'Максимум часов выделения вперёд',
         priceWeek: 'Pro на неделю, px', priceMonth: 'Pro на месяц, px', maxProDays: 'Максимум дней Pro про запас', dailyReward: 'Ежедневный бонус, px',
         streakLen: 'Длина серии, дней', streakBonus: 'Бонус за серию, px', voteReward: 'Награда за голос, px', voteCap: 'Голосов за один конкурс',
         voterMinAgeDays: 'Возраст аккаунта для голоса, дней',

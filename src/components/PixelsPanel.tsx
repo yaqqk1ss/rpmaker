@@ -4,6 +4,7 @@ import { Modal } from './Modal';
 import { RefreshButton } from './RefreshButton';
 import { ContestBody } from './ContestBody';
 import { PxCoin } from './PxCoin';
+import { AchievementsCard, CosmeticsShop, HighlightShop, InviteCard } from './PixelsExtras';
 import { toast } from './Toast';
 import { useAuth } from '../lib/auth';
 import { fmtPx, PRO_DAYS, ProPlan, pxApi, pxCode, PxEvent, PxLedgerRow, usePx } from '../lib/pixels';
@@ -77,7 +78,8 @@ export function PixelsPanel() {
     if (r.kind === 'daily') return t('px.kind.daily');
     if (r.kind === 'buy_pro') return t(r.reason === 'month' ? 'px.kind.buyMonth' : 'px.kind.buyWeek');
     const base = t(`px.kind.${r.kind}`);
-    return r.reason ? `${base}: ${r.reason}` : base;
+    const reason = r.kind === 'achievement' ? t(`px.ach.${r.reason}`) : r.kind === 'shop' ? t(`px.items.${r.reason}`) : r.reason;
+    return reason ? `${base}: ${reason}` : base;
   };
 
   if (failed && !wallet) {
@@ -125,6 +127,12 @@ export function PixelsPanel() {
         </div>
       </div>
 
+      <h3 className="h-pixel px-sub">{t('px.ach.title')}</h3>
+      <AchievementsCard />
+
+      <h3 className="h-pixel px-sub">{t('px.invite.title')}</h3>
+      <InviteCard />
+
       <h3 className="h-pixel px-sub">{t('px.shop.title')}</h3>
       <div className="panel notch px-card">
         {subscribed ? <p className="muted px-note">{t('px.shop.proSub')}</p> : (
@@ -150,6 +158,10 @@ export function PixelsPanel() {
           </>
         )}
       </div>
+
+      <h3 className="h-pixel px-sub">{t('px.shop.cosmetics')}</h3>
+      <CosmeticsShop onChanged={() => load().catch(() => {})} />
+      <HighlightShop onChanged={() => load().catch(() => {})} />
 
       <h3 className="h-pixel px-sub">{t('px.contests.title')}</h3>
       {events.length === 0 ? <p className="muted">{t('px.contests.empty')}</p> : (

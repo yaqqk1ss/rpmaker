@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { supabase } from './supabaseClient';
+import { useAuth } from './auth';
+import { getT } from '../i18n';
+import { toast } from '../components/Toast';
 
 export type ProPlan = 'week' | 'month';
 
@@ -21,7 +24,20 @@ export interface PxConfig {
   voteReward: number;
   voteCap: number;
   voterMinAgeDays: number;
+  rewardFirstPack: number;
+  rewardFirstExport: number;
+  rewardFirstCollab: number;
+  rewardInvite: number;
+  inviteCap: number;
+  priceHighlight: number;
+  maxHighlightHours: number;
 }
+
+export type ShopKind = 'badge' | 'frame';
+export interface ShopItem { id: string; kind: ShopKind; price: number; active: boolean; sort: number }
+export type AchievementKey = 'first_pack' | 'first_export' | 'first_collab';
+export const ACHIEVEMENTS: AchievementKey[] = ['first_pack', 'first_export', 'first_collab'];
+export interface InviteInfo { code: string; invited: number; rewarded: number; cap: number; reward: number }
 
 export interface PxLedgerRow {
   id: number;
@@ -77,6 +93,14 @@ export interface PxWinner {
 export const CONFIG_DEFAULTS: PxConfig = {
   priceWeek: 900, priceMonth: 3000, maxProDays: 60, dailyReward: 5, streakLen: 7, streakBonus: 50,
   voteReward: 2, voteCap: 5, voterMinAgeDays: 3,
+  rewardFirstPack: 20, rewardFirstExport: 30, rewardFirstCollab: 100, rewardInvite: 100, inviteCap: 10, priceHighlight: 150, maxHighlightHours: 72,
+};
+
+export const CONFIG_COLUMNS: Record<keyof PxConfig, string> = {
+  priceWeek: 'price_week', priceMonth: 'price_month', maxProDays: 'max_pro_days', dailyReward: 'daily_reward', streakLen: 'streak_len',
+  streakBonus: 'streak_bonus', voteReward: 'vote_reward', voteCap: 'vote_cap', voterMinAgeDays: 'voter_min_age_days',
+  rewardFirstPack: 'reward_first_pack', rewardFirstExport: 'reward_first_export', rewardFirstCollab: 'reward_first_collab',
+  rewardInvite: 'reward_invite', inviteCap: 'invite_cap', priceHighlight: 'price_highlight', maxHighlightHours: 'max_highlight_hours',
 };
 
 export const PRO_DAYS: Record<ProPlan, number> = { week: 7, month: 30 };
@@ -87,7 +111,7 @@ const KNOWN = [
   'not_authenticated', 'forbidden', 'frozen', 'insufficient', 'not_confirmed', 'already_claimed', 'already_pro', 'stock_limit', 'bad_plan', 'bad_ref',
   'event_closed', 'bad_pack', 'pack_not_eligible', 'disqualified', 'has_votes', 'account_too_new', 'own_entry', 'no_entry', 'vote_limit',
   'already_voted', 'bad_amount', 'reason_required', 'no_user', 'bad_audience', 'bad_config', 'bad_event', 'bad_prizes', 'event_not_editable',
-  'winner_not_pending',
+  'winner_not_pending', 'no_item', 'already_owned', 'not_owned', 'not_available',
 ] as const;
 export type PxError = (typeof KNOWN)[number] | 'failed';
 
@@ -105,10 +129,7 @@ const one = <T>(data: unknown): T | undefined => (Array.isArray(data) ? data[0] 
 const randomRef = () => crypto.randomUUID().replace(/-/g, '');
 
 interface WalletRow { balance: number; frozen: boolean; streak: number; claimed_today: boolean; pro_px_until: number }
-interface ConfigRow {
-  price_week: number; price_month: number; max_pro_days: number; daily_reward: number; streak_len: number; streak_bonus: number;
-  vote_reward: number; vote_cap: number; voter_min_age_days: number;
-}
+type ConfigRow = Record<(typeof CONFIG_COLUMNS)[keyof PxConfig], number>;
 interface LedgerRow {
   id: number; user_id: string; delta: number; balance_after: number; kind: string; reason: string; actor: string | null; created_at: number;
 }
@@ -147,11 +168,12 @@ export const pxApi = {
   async config(): Promise<PxConfig> {
     const { data, error } = await supabase.from('px_config').select('*').eq('id', true).maybeSingle<ConfigRow>();
     if (error || !data) return CONFIG_DEFAULTS;
-    return {
-      priceWeek: data.price_week, priceMonth: data.price_month, maxProDays: data.max_pro_days, dailyReward: data.daily_reward,
-      streakLen: data.streak_len, streakBonus: data.streak_bonus, voteReward: data.vote_reward, voteCap: data.vote_cap,
-      voterMinAgeDays: data.voter_min_age_days,
-    };
+    const cfg = { ...CONFIG_DEFAULTS };
+    for (const k of Object.keys(CONFIG_COLUMNS) as (keyof PxConfig)[]) {
+      const v = data[CONFIG_COLUMNS[k]];
+      if (typeof v === 'number') cfg[k] = v;
+    }
+    return cfg;
   },
   async claimDaily(): Promise<{ reward: number; streak: number; balance: number }> {
     const { data, error } = await supabase.rpc('px_claim_daily');
@@ -189,6 +211,47 @@ export const pxApi = {
     const { data, error } = await supabase.from('px_event_winners').select('*').eq('event_id', eventId).order('place');
     check(error);
     return ((data ?? []) as WinnerRow[]).map(toWinner);
+  },
+  async shop(): Promise<ShopItem[]> {
+    const { data, error } = await supabase.from('px_shop_items').select('*').order('sort');
+    check(error);
+    return ((data ?? []) as ShopItem[]).map((r) => ({ id: r.id, kind: r.kind, price: r.price, active: r.active, sort: r.sort }));
+  },
+  async inventory(userId: string): Promise<string[]> {
+    const { data, error } = await supabase.from('px_inventory').select('item_id').eq('user_id', userId);
+    check(error);
+    return ((data ?? []) as { item_id: string }[]).map((r) => r.item_id);
+  },
+  async achievements(userId: string): Promise<string[]> {
+    const { data, error } = await supabase.from('px_achievements').select('key').eq('user_id', userId);
+    check(error);
+    return ((data ?? []) as { key: string }[]).map((r) => r.key);
+  },
+  async buyItem(id: string): Promise<number> {
+    const { data, error } = await supabase.rpc('px_shop_buy', { p_item: id });
+    check(error);
+    return Number(data);
+  },
+  async equip(kind: ShopKind, id: string | null): Promise<void> {
+    const { error } = await supabase.rpc('px_equip', { p_kind: kind, p_item: id });
+    check(error);
+  },
+  async highlight(packId: string): Promise<number> {
+    const { data, error } = await supabase.rpc('px_highlight_pack', { p_pack: packId, p_ref: randomRef() });
+    check(error);
+    return Number(data);
+  },
+  async claimAchievement(key: AchievementKey): Promise<number> {
+    const { data, error } = await supabase.rpc('px_claim_achievement', { p_key: key });
+    check(error);
+    return Number(data);
+  },
+  async invite(): Promise<InviteInfo> {
+    const { data, error } = await supabase.rpc('px_my_invite');
+    check(error);
+    const r = one<InviteInfo>(data);
+    if (!r) throw new PxFail('failed');
+    return { code: r.code, invited: r.invited, rewarded: r.rewarded, cap: r.cap, reward: r.reward };
   },
   async enter(eventId: string, packId: string): Promise<void> {
     const { error } = await supabase.rpc('px_event_enter', { p_event: eventId, p_pack: packId });
@@ -231,11 +294,13 @@ export const pxApi = {
       return Number(data);
     },
     async setConfig(c: PxConfig): Promise<void> {
-      const { error } = await supabase.rpc('admin_px_set_config', {
-        p_price_week: c.priceWeek, p_price_month: c.priceMonth, p_max_pro_days: c.maxProDays, p_daily_reward: c.dailyReward,
-        p_streak_len: c.streakLen, p_streak_bonus: c.streakBonus, p_vote_reward: c.voteReward, p_vote_cap: c.voteCap,
-        p_voter_min_age_days: c.voterMinAgeDays,
-      });
+      const cfg: Record<string, number> = {};
+      for (const k of Object.keys(CONFIG_COLUMNS) as (keyof PxConfig)[]) cfg[CONFIG_COLUMNS[k]] = c[k];
+      const { error } = await supabase.rpc('admin_px_set_config', { p_cfg: cfg });
+      check(error);
+    },
+    async setShopItem(id: string, price: number, active: boolean): Promise<void> {
+      const { error } = await supabase.rpc('admin_px_shop_set', { p_item: id, p_price: price, p_active: active });
       check(error);
     },
     async saveEvent(e: { id?: string; title: string; description: string; startsAt: number; endsAt: number; prizes: number[]; minEntries: number }): Promise<string> {
@@ -273,14 +338,56 @@ export const pxApi = {
 interface PxState {
   wallet: PxWallet | null;
   config: PxConfig;
+  shop: ShopItem[];
+  inventory: Set<string>;
+  achievements: Set<string>;
+  settled: boolean;
   refresh(): Promise<void>;
+  claim(key: AchievementKey): Promise<void>;
 }
 
-export const usePx = create<PxState>((set) => ({
+export const usePx = create<PxState>((set, get) => ({
   wallet: null,
   config: CONFIG_DEFAULTS,
+  shop: [],
+  inventory: new Set(),
+  achievements: new Set(),
+  settled: false,
   async refresh() {
+    const uid = useAuth.getState().user?.id;
     const [wallet, config] = await Promise.all([pxApi.me(), pxApi.config()]);
-    set({ wallet, config });
+    const [shop, inventory, achievements] = uid
+      ? await Promise.all([pxApi.shop().catch(() => get().shop), pxApi.inventory(uid).catch(() => [...get().inventory]), pxApi.achievements(uid).catch(() => [...get().achievements])])
+      : [get().shop, [], []];
+    const next = new Set(achievements);
+    if (uid) announceNew(uid, next, config);
+    set({ wallet, config, shop, inventory: new Set(inventory), achievements: next, settled: true });
+  },
+  async claim(key) {
+    if (!useAuth.getState().user) return;
+    if (!get().settled) await get().refresh().catch(() => {});
+    if (get().achievements.has(key)) return;
+    try {
+      await pxApi.claimAchievement(key);
+      await get().refresh();
+    } catch { }
   },
 }));
+
+function announceNew(uid: string, now: Set<string>, config: PxConfig) {
+  const storeKey = `rpm.px.ach.${uid}`;
+  let seen: unknown = null;
+  try { seen = JSON.parse(localStorage.getItem(storeKey) ?? 'null'); } catch { seen = null; }
+  if (Array.isArray(seen)) {
+    const t = getT();
+    for (const key of now) {
+      if (seen.includes(key) || !ACHIEVEMENTS.includes(key as AchievementKey)) continue;
+      toast(t('px.ach.got', { name: t(`px.ach.${key}`), n: rewardOf(config, key as AchievementKey) }), 'ok');
+    }
+  }
+  try { localStorage.setItem(storeKey, JSON.stringify([...now])); } catch { }
+}
+
+export const rewardOf = (c: PxConfig, key: AchievementKey) => (
+  key === 'first_pack' ? c.rewardFirstPack : key === 'first_export' ? c.rewardFirstExport : c.rewardFirstCollab
+);

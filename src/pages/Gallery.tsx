@@ -10,7 +10,7 @@ import { RefreshButton } from '../components/RefreshButton';
 import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { useAuth } from '../lib/auth';
-import { galleryApi, GalleryPack } from '../lib/gallery';
+import { galleryApi, GalleryPack, isHighlighted } from '../lib/gallery';
 import { followApi } from '../lib/social';
 import { cmpVersion } from '../lib/versions';
 import { useT } from '../i18n';
@@ -61,10 +61,11 @@ export function Gallery() {
       .filter((p) => !onlyFollowing || following?.has(p.ownerId))
       .filter((p) => !needle || [p.name, p.description, p.author].some((s) => s.toLowerCase().includes(needle)))
       .sort((a, b) =>
-        sort === 'name' ? a.name.localeCompare(b.name, t.locale)
+        Number(isHighlighted(b)) - Number(isHighlighted(a)) ||
+        (sort === 'name' ? a.name.localeCompare(b.name, t.locale)
           : sort === 'new' ? b.publishedAt - a.publishedAt
             : sort === 'top' ? score(b) - score(a) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0)
-              : b.downloads - a.downloads || score(b) - score(a) || b.publishedAt - a.publishedAt);
+              : b.downloads - a.downloads || score(b) - score(a) || b.publishedAt - a.publishedAt));
   }, [items, q, ver, sort, onlyFollowing, following, t.locale]);
 
   return (

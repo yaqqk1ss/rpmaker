@@ -20,9 +20,11 @@ export const legalEn: LegalSet = {
         '• Refunds follow the Refund Policy.',
       ] },
       { h: '4. Pixels (in-app currency)', p: [
-        '• Pixels (px) are RPMaker’s virtual in-app currency. They are earned by being active in the app: a daily bonus, voting and prizes in contests, and gifts from the team.',
+        '• Pixels (px) are RPMaker’s virtual in-app currency. They are earned by being active in the app: a daily bonus, voting and prizes in contests, one-time achievements, a reward for an invited friend and gifts from the team.',
         '• Pixels are not sold for money, have no cash value, cannot be withdrawn, transferred to other users or exchanged for money. They are not electronic money, only a way to unlock features inside RPMaker.',
         '• Pixels can be exchanged for Pro time at the prices shown in your profile. Pro from Pixels works like a purchased one but does not renew by itself, and the reserve of such Pro is capped at the maximum shown in your profile.',
+        '• Pixels can also be spent on profile badges and frames and on featuring your own pack in the gallery for a day. These purchases are tied to your account, cannot be transferred or refunded and may be turned off or replaced. Featuring a pack does not guarantee views or downloads.',
+        '• We grant the reward for an invited friend when the friend signs up with your link, confirms their email and creates their first pack. Friend rewards are capped at the number shown in your profile. You must not invite yourself, your own extra accounts or people for payment.',
         '• An exchange cannot be undone: spent Pixels are not returned.',
         '• We may change prices, reward amounts and contest rules. Saved Pixels do not guarantee any exchange in the future.',
         '• You must not earn Pixels unfairly: with several accounts, by inflating votes or by bypassing limits. We may cancel such rewards, reset the balance, freeze the wallet and ban the account. Contest prizes are paid after an administrator’s check.',
@@ -63,7 +65,7 @@ export const legalEn: LegalSet = {
       { h: '2. What data', p: [
         '• Account: email, nickname, profile picture, plan, sign-up date. Your password is never stored — only a strong hash of it (PBKDF2).',
         '• Content: packs, textures, names, descriptions, pack ratings.',
-        '• Pixels: wallet balance, transaction history, contest entries and votes.',
+        '• Pixels: wallet balance, transaction history, contest entries and votes, purchases, achievements, your invite link and who invited you.',
         '• Settings and consents: language, your cookie banner choice, the date you accepted the documents, newsletter consent, daily limit counter.',
         '• Payments: card details are processed by our payment partner and never reach us — we only receive the subscription status and amount.',
       ] },

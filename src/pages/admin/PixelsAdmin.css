@@ -27,3 +27,11 @@
   .pxa-row, .pxa-ledger { grid-template-columns: 1fr; }
   .pxa-row .admin-actions { justify-content: flex-start; }
 }
+
+.pxa-shop { display: grid; gap: 6px; margin-top: 10px; }
+.pxa-shop-row { display: grid; grid-template-columns: minmax(150px, 1fr) 100px auto auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.pxa-shop-row:last-child { border-bottom: 0; }
+.pxa-shop-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pxa-shop-active { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.pxa-frame-dot { width: 22px; height: 22px; display: inline-block; background: var(--fc1); box-shadow: 0 0 0 2px var(--fc2); }
+@media (max-width: 640px) { .pxa-shop-row { grid-template-columns: 1fr 90px; } }

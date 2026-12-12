@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, Loader2 } from 'lucide-react';
+import { Download, Eye, Lock, BookmarkPlus, BookmarkCheck, Images, Loader2, Sparkles } from 'lucide-react';
 import { AuthModal } from './AuthModal';
 import { UpgradeModal } from './UpgradeModal';
 import { Avatar } from './Avatar';
+import { UserBadge } from './Cosmetics';
 import { PackThumb } from './PackThumb';
 import { toast } from './Toast';
 import { RatingChip } from './Stars';
 import { useAuth } from '../lib/auth';
-import { galleryApi, GalleryPack, previewShot } from '../lib/gallery';
+import { galleryApi, GalleryPack, isHighlighted, previewShot } from '../lib/gallery';
 import { exportPack, Pack, usePacks } from '../lib/packs';
 import { useT } from '../i18n';
 import '../pages/Profile.css';
@@ -104,9 +105,10 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
           {(items ?? []).map((g, i) => {
             const n = Object.keys(g.textures).length;
             return (
-              <motion.article key={g.id} layout className="pack-card notch"
+              <motion.article key={g.id} layout className={`pack-card notch${isHighlighted(g) ? ' pack-card-hl' : ''}`}
                 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92 }}
                 transition={{ delay: Math.min(i, 10) * 0.04, type: 'spring', stiffness: 360, damping: 30 }}>
+                {isHighlighted(g) && <span className="hl-chip"><Sparkles /> {t('px.highlight.chip')}</span>}
                 <button className="pack-card-thumb" onClick={() => navigate(`/pack/${g.id}`)} aria-label={t('gallery.view')}>
                   <GalleryThumb g={g} />
                 </button>
@@ -114,8 +116,8 @@ export function GalleryGrid({ items, reload, showAuthor = true, empty }: Props) 
                   <h3 className="h-pixel" title={g.name}>{g.name || t('common.untitled')}</h3>
                   {showAuthor && (
                     <Link to={`/u/${g.ownerId}`} className="gal-author">
-                      <Avatar user={{ id: g.ownerId, name: g.author, avatar: g.authorAvatar }} size={20} />
-                      {own(g) ? t('gallery.you') : t('gallery.by', { name: g.author })}
+                      <Avatar user={{ id: g.ownerId, name: g.author, avatar: g.authorAvatar, frame: g.authorFrame }} size={20} />
+                      {own(g) ? t('gallery.you') : t('gallery.by', { name: g.author })}<UserBadge id={g.authorBadge} size={14} />
                     </Link>
                   )}
                   <div className="pack-card-meta">

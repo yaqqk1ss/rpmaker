@@ -50,7 +50,7 @@ export function AuthModal({ open, mode: initial, onClose, onDone }: Props) {
     setRef(r); setRefLocked(!!r); setRefStale(false);
     if (!r) return;
     let alive = true;
-    partnerApi.codeExists(r).then((ok) => {
+    partnerApi.refExists(r).then((ok) => {
       if (!alive || ok) return;
       clearRef(); setRef(''); setRefLocked(false); setRefStale(true);
     }).catch(() => { });

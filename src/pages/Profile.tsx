@@ -11,6 +11,7 @@ import { PixelsPanel } from '../components/PixelsPanel';
 import { PxCoin } from '../components/PxCoin';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
+import { UserBadge } from '../components/Cosmetics';
 import { PackThumb } from '../components/PackThumb';
 import { PackCardSkeletons } from '../components/GalleryGrid';
 import { Modal } from '../components/Modal';
@@ -154,7 +155,7 @@ export function Profile() {
               </div>
             ) : (
               <h1 className="h-pixel">
-                {user.name}
+                {user.name}<UserBadge id={user.badge} size={26} />
                 <button className="icon-link" onClick={() => setEditingName(true)} aria-label={t('profile.changeName')}><Pencil /></button>
               </h1>
             )}

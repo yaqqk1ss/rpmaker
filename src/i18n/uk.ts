@@ -147,6 +147,8 @@ export const uk: typeof ru = {
       got: '+{n} px, серія {streak} дн.',
     },
     shop: {
+      cosmetics: 'Значки, рамки та виділення', badges: 'Значки', frames: 'Рамки аватара', itemBought: '«{name}» куплено й одягнено',
+      noItems: 'Магазин поки порожній', worn: 'Одягнено', wear: 'Одягнути',
       title: 'Обмін на Pro', week: 'Pro на тиждень', month: 'Pro на місяць', buy: 'Обміняти',
       have: 'Pro за пікселі до {date}', proSub: 'У вас уже є Pro за підпискою, обмінювати пікселі поки не потрібно. Вони почекають.',
       missing: 'Не вистачає {n} px', stock: 'Більше ніж {days} дн. Pro про запас назбирати не можна',
@@ -168,12 +170,34 @@ export const uk: typeof ru = {
       votesLeft: 'Ваших голосів: {used} з {cap}. За кожен голос +{reward} px.', noEntries: 'Поки ніхто не бере участь.',
       vote: 'Голос', votedShort: 'Віддано', voted: 'Голос враховано', votedReward: 'Голос враховано, +{n} px', ownEntry: 'Це ваш пак', entered: 'Ви берете участь у конкурсі',
     },
+    ach: {
+      title: 'Досягнення', got: 'Досягнення «{name}»: +{n} px', soon: 'скоро',
+      first_pack: 'Перший пак', first_packHint: 'Створіть свій перший пак із текстурами',
+      first_export: 'Перший експорт', first_exportHint: 'Завантажте пак або встановіть його в гру',
+      first_collab: 'Перша спільна сесія', first_collabHint: 'З’явиться разом зі спільним редагуванням',
+    },
+    invite: {
+      title: 'Запросити друга', text: 'Надішліть посилання другові. Коли він зареєструється, підтвердить пошту й створить свій перший пак, ви отримаєте +{n} px.',
+      link: 'Ваше посилання-запрошення', copied: 'Посилання скопійовано', stats: 'Зареєструвалося за посиланням: {invited}. Нагород отримано: {rewarded} з {cap}.',
+    },
+    items: {
+      pickaxe: 'Кирка', heart: 'Серце', creeper: 'Кріпер', sword: 'Меч', flame: 'Полум’я', gem: 'Алмаз', emerald: 'Смарагд', star: 'Зірка',
+      grass: 'Трава', lapis: 'Лазурит', redstone: 'Редстоун', gold: 'Золото', amethyst: 'Аметист', diamond: 'Алмазна', rainbow: 'Веселка',
+    },
+    highlight: {
+      chip: 'Виділено', title: 'Виділити пак у галереї',
+      text: 'Виділений пак на добу стає в галереї вище за інші й отримує золоту рамку. Виділення можна продовжувати, але не більше ніж на {hours} год наперед.',
+      noPacks: 'Потрібен ваш опублікований пак: не прихований і не копія з галереї.', pick: 'Пак', buy: 'На добу за {n} px',
+      done: 'Пак виділено до {date}', until: 'Виділено до {date}', stock: 'Більше ніж на {hours} год наперед виділити не можна',
+    },
     history: { title: 'Історія', empty: 'Операцій поки немає' },
     kind: {
+      achievement: 'Досягнення', invite: 'Запрошений друг', shop: 'Покупка', highlight: 'Виділення паку',
       daily: 'Щоденний бонус', buyWeek: 'Pro на тиждень', buyMonth: 'Pro на місяць', vote: 'Голос у конкурсі', contest: 'Приз конкурсу',
       admin: 'Коригування', reset: 'Обнулення', bulk: 'Подарунок',
     },
     err: {
+      no_item: 'Такого товару немає', already_owned: 'Вже куплено', not_owned: 'Спершу купіть це', not_available: 'Поки недоступно',
       failed: 'Не вийшло, спробуйте ще раз', not_authenticated: 'Увійдіть в акаунт', forbidden: 'Недоступно', frozen: 'Гаманець заморожено',
       insufficient: 'Не вистачає пікселів', not_confirmed: 'Підтвердьте пошту, щоб цим користуватися', already_claimed: 'Бонус за сьогодні вже забрано',
       already_pro: 'У вас уже є Pro за підпискою', stock_limit: 'Запас Pro за пікселі вже максимальний', bad_plan: 'Невідомий варіант', bad_ref: 'Повторіть спробу',
@@ -554,7 +578,10 @@ export const uk: typeof ru = {
       cancelConfirm: 'Скасувати «{title}»? Учасники нічого не отримають.', eventClosed: 'Конкурс завершено, переможців: {n}',
       disqualify: 'Виключити', restore: 'Повернути', ledgerEmpty: 'Операцій поки немає', byAdmin: 'адмін {name}',
       cfgTitle: 'Економіка пікселів', cfgSaved: 'Налаштування збережено', cfgBad: 'Потрібні цілі невід’ємні числа',
+      shopTitle: 'Магазин значків і рамок', shopActive: 'У продажу', shopSaved: 'Товар збережено', shopBadge: 'Значок', shopFrame: 'Рамка', shopPrice: 'Ціна, px',
       cfg: {
+        rewardFirstPack: 'Досягнення «Перший пак», px', rewardFirstExport: 'Досягнення «Перший експорт», px', rewardFirstCollab: 'Досягнення «Перша спільна сесія», px',
+        rewardInvite: 'Нагорода за запрошеного друга, px', inviteCap: 'Нагород за друзів на одну людину', priceHighlight: 'Виділення паку на добу, px', maxHighlightHours: 'Максимум годин виділення наперед',
         priceWeek: 'Pro на тиждень, px', priceMonth: 'Pro на місяць, px', maxProDays: 'Максимум днів Pro про запас', dailyReward: 'Щоденний бонус, px',
         streakLen: 'Довжина серії, днів', streakBonus: 'Бонус за серію, px', voteReward: 'Нагорода за голос, px', voteCap: 'Голосів за один конкурс',
         voterMinAgeDays: 'Вік акаунта для голосу, днів',

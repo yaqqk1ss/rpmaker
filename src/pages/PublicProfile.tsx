@@ -8,6 +8,7 @@ import { RefreshButton } from '../components/RefreshButton';
 import { GalleryGrid } from '../components/GalleryGrid';
 import { FollowButton } from '../components/FollowButton';
 import { Avatar } from '../components/Avatar';
+import { UserBadge } from '../components/Cosmetics';
 import { AppFooter } from '../components/Legal';
 import { toast } from '../components/Toast';
 import { authApi, useAuth } from '../lib/auth';
@@ -65,7 +66,7 @@ export function PublicProfile() {
               <Avatar user={target} size={64} />
               <div>
                 <h1 className="h-pixel" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {target.name}{' '}
+                  {target.name}<UserBadge id={target.badge} size={22} />{' '}
                   {target.partner
                     ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
                     : target.plan === 'pro' && <Crown className="inline-ico gold" />}

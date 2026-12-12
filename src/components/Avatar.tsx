@@ -1,8 +1,15 @@
 import { User } from '../lib/auth';
+import './Cosmetics.css';
 
 const COLORS = ['#5fd068', '#f4b740', '#5b7cff', '#ef4b4b', '#b06bff', '#3cc9c0'];
 
-export function Avatar({ user, size = 40 }: { user: Pick<User, 'name' | 'avatar' | 'id'>; size?: number }) {
+export function Avatar({ user, size = 40 }: { user: Pick<User, 'name' | 'avatar' | 'id'> & { frame?: string }; size?: number }) {
+  const face = <AvatarFace user={user} size={size} />;
+  if (!user.frame) return face;
+  return <span className={`avatar-frame frame-${user.frame}`} style={{ '--af': `${Math.max(2, Math.round(size / 16))}px` } as React.CSSProperties}>{face}</span>;
+}
+
+function AvatarFace({ user, size }: { user: Pick<User, 'name' | 'avatar' | 'id'>; size: number }) {
   if (user.avatar) {
     return <img src={user.avatar} alt="" width={size} height={size} className="notch" style={{ objectFit: 'cover', display: 'block' }} />;
   }

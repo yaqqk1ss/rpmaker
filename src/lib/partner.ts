@@ -59,6 +59,11 @@ export const partnerApi = {
     if (error) throw new Error(error.message);
     return data === true;
   },
+  async refExists(code: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('ref_code_exists', { p_code: code });
+    if (!error) return data === true;
+    return partnerApi.codeExists(code);
+  },
   async quit(): Promise<void> {
     const { error } = await supabase.rpc('partner_quit');
     if (error) throw new Error(/has_balance/.test(error.message) ? 'has_balance' : /already_closing/.test(error.message) ? 'already_closing' : 'failed');

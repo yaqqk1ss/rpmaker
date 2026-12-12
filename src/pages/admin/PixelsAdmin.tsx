@@ -6,7 +6,8 @@ import { Modal } from '../../components/Modal';
 import { PxCoin } from '../../components/PxCoin';
 import { toast } from '../../components/Toast';
 import { User } from '../../lib/auth';
-import { CONFIG_DEFAULTS, fmtPx, pxApi, pxCode, PxConfig, PxEntry, PxEvent, PxLedgerRow, PxWinner } from '../../lib/pixels';
+import { CONFIG_DEFAULTS, fmtPx, pxApi, pxCode, PxConfig, PxEntry, PxEvent, PxLedgerRow, PxWinner, ShopItem } from '../../lib/pixels';
+import { PixelIcon } from '../../components/Cosmetics';
 import { ago, useT } from '../../i18n';
 import './PixelsAdmin.css';
 
@@ -19,6 +20,9 @@ const CONFIG_FIELDS: { key: keyof PxConfig; label: string }[] = [
   { key: 'priceWeek', label: 'priceWeek' }, { key: 'priceMonth', label: 'priceMonth' }, { key: 'maxProDays', label: 'maxProDays' },
   { key: 'dailyReward', label: 'dailyReward' }, { key: 'streakLen', label: 'streakLen' }, { key: 'streakBonus', label: 'streakBonus' },
   { key: 'voteReward', label: 'voteReward' }, { key: 'voteCap', label: 'voteCap' }, { key: 'voterMinAgeDays', label: 'voterMinAgeDays' },
+  { key: 'rewardFirstPack', label: 'rewardFirstPack' }, { key: 'rewardFirstExport', label: 'rewardFirstExport' }, { key: 'rewardFirstCollab', label: 'rewardFirstCollab' },
+  { key: 'rewardInvite', label: 'rewardInvite' }, { key: 'inviteCap', label: 'inviteCap' }, { key: 'priceHighlight', label: 'priceHighlight' },
+  { key: 'maxHighlightHours', label: 'maxHighlightHours' },
 ];
 
 const toLocalInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -43,6 +47,8 @@ export function PixelsAdmin({ users }: { users: User[] }) {
   const [events, setEvents] = useState<PxEvent[]>([]);
   const [pending, setPending] = useState<PxWinner[]>([]);
   const [cfg, setCfg] = useState<Record<keyof PxConfig, string>>(() => cfgToStrings(CONFIG_DEFAULTS));
+  const [shop, setShop] = useState<ShopItem[]>([]);
+  const [prices, setPrices] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -60,9 +66,11 @@ export function PixelsAdmin({ users }: { users: User[] }) {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const [w, l, e, p, c] = await Promise.all([
-        pxApi.admin.wallets(), pxApi.admin.ledger(100), pxApi.events(), pxApi.admin.pendingWinners(), pxApi.config(),
+      const [w, l, e, p, c, sh] = await Promise.all([
+        pxApi.admin.wallets(), pxApi.admin.ledger(100), pxApi.events(), pxApi.admin.pendingWinners(), pxApi.config(), pxApi.shop(),
       ]);
+      setShop(sh);
+      setPrices(Object.fromEntries(sh.map((i) => [i.id, String(i.price)])));
       setWallets(new Map(w.map((x) => [x.userId, x])));
       setLedger(l);
       setEvents(e);
@@ -120,6 +128,12 @@ export function PixelsAdmin({ users }: { users: User[] }) {
     await run(() => pxApi.admin.setConfig(next), t('admin.px.cfgSaved'));
   }
 
+  function saveItem(item: ShopItem, active: boolean) {
+    const price = intOf(prices[item.id] ?? '');
+    if (!Number.isInteger(price) || price < 1) { toast(t('admin.px.cfgBad'), 'err'); return; }
+    return run(() => pxApi.admin.setShopItem(item.id, price, active), t('admin.px.shopSaved'));
+  }
+
   function editEvent(e: PxEvent) {
     setForm({
       id: e.id, title: e.title, description: e.description, starts: toLocalInput(e.startsAt), ends: toLocalInput(e.endsAt),
@@ -168,7 +182,8 @@ export function PixelsAdmin({ users }: { users: User[] }) {
     if (r.kind === 'buy_pro') return t(r.reason === 'month' ? 'px.kind.buyMonth' : 'px.kind.buyWeek');
     if (r.kind === 'daily') return t('px.kind.daily');
     const base = t(`px.kind.${r.kind}`);
-    return r.reason ? `${base}: ${r.reason}` : base;
+    const reason = r.kind === 'achievement' ? t(`px.ach.${r.reason}`) : r.kind === 'shop' ? t(`px.items.${r.reason}`) : r.reason;
+    return reason ? `${base}: ${reason}` : base;
   };
 
   if (failed) return <p className="muted">{t('px.loadFail')}</p>;
@@ -356,6 +371,27 @@ export function PixelsAdmin({ users }: { users: User[] }) {
           </div>
           <div className="pxa-foot">
             <button className="btn btn-primary" disabled={busy} onClick={saveConfig}>{busy ? <Loader2 className="spin" /> : <Check />} {t('common.save')}</button>
+          </div>
+        </div>
+      )}
+
+      {sub === 'settings' && shop.length > 0 && (
+        <div className="panel notch pxa-card">
+          <h3 className="h-pixel">{t('admin.px.shopTitle')}</h3>
+          <div className="pxa-shop">
+            {shop.map((it) => (
+              <div key={it.id} className="pxa-shop-row">
+                <span className="pxa-shop-name">
+                  {it.kind === 'badge' ? <PixelIcon id={it.id} size={22} /> : <i className={`pxa-frame-dot frame-${it.id}`} />}
+                  <b>{t(`px.items.${it.id}`)}</b>
+                  <span className="faint">{t(it.kind === 'badge' ? 'admin.px.shopBadge' : 'admin.px.shopFrame')}</span>
+                </span>
+                <input className="input" inputMode="numeric" aria-label={t('admin.px.shopPrice')} value={prices[it.id] ?? ''} aria-invalid={!Number.isInteger(intOf(prices[it.id] ?? ''))}
+                  onChange={(e) => setPrices({ ...prices, [it.id]: e.target.value })} />
+                <label className="pxa-shop-active"><input type="checkbox" checked={it.active} disabled={busy} onChange={(e) => saveItem(it, e.target.checked)} /> {t('admin.px.shopActive')}</label>
+                <button className="btn btn-sm btn-ghost" disabled={busy || prices[it.id] === String(it.price)} onClick={() => saveItem(it, it.active)}><Check /> {t('common.save')}</button>
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -8,6 +8,9 @@ export interface GalleryPack {
   ownerId: string;
   author: string;
   authorAvatar?: string;
+  authorBadge?: string;
+  authorFrame?: string;
+  highlightUntil?: number;
   name: string;
   description: string;
   version: string;
@@ -30,7 +33,7 @@ interface PackRow {
   icon: string | null; textures: Pack['textures']; sounds: Pack['sounds'] | null;
   screenshots: Screenshot[] | null; extra: Pack['extra'] | null;
   hidden: boolean; locked: boolean; blocked: boolean; origin: Pack['origin'] | null;
-  views: number; downloads: number; created_at: number; updated_at: number; published_at: number | null;
+  views: number; downloads: number; created_at: number; updated_at: number; published_at: number | null; highlight_until?: number | null;
 }
 
 export function fingerprint(p: Pick<Pack, 'textures' | 'icon'>): string {
@@ -40,6 +43,8 @@ export function fingerprint(p: Pick<Pack, 'textures' | 'icon'>): string {
   for (const path of Object.keys(p.textures).sort()) { const tx = p.textures[path]; feed(path); feed(tx.px ?? tx.data); }
   return (h >>> 0).toString(16) + ':' + Object.keys(p.textures).length;
 }
+
+export const isHighlighted = (g: Pick<GalleryPack, 'highlightUntil'>) => (g.highlightUntil ?? 0) > Date.now();
 
 export function previewShot(g: Pick<GalleryPack, 'screenshots'>): string | null {
   return g.screenshots?.find((s) => s.status === 'approved')?.data ?? null;
@@ -52,11 +57,15 @@ function dbVisible(row: PackRow): boolean {
   return true;
 }
 
-async function authorsFor(ownerIds: string[]): Promise<Record<string, { name: string; avatar?: string }>> {
+type Author = { name: string; avatar?: string; badge?: string; frame?: string };
+
+async function authorsFor(ownerIds: string[]): Promise<Record<string, Author>> {
   if (!ownerIds.length) return {};
   const { data } = await supabase.rpc('get_public_profiles', { p_ids: ownerIds });
-  const map: Record<string, { name: string; avatar?: string }> = {};
-  for (const r of (data ?? []) as { id: string; name: string; avatar: string | null }[]) map[r.id] = { name: r.name, avatar: r.avatar ?? undefined };
+  const map: Record<string, Author> = {};
+  for (const r of (data ?? []) as { id: string; name: string; avatar: string | null; badge?: string | null; frame?: string | null }[]) {
+    map[r.id] = { name: r.name, avatar: r.avatar ?? undefined, badge: r.badge ?? undefined, frame: r.frame ?? undefined };
+  }
   return map;
 }
 
@@ -75,11 +84,12 @@ async function ratingsFor(packIds: string[], userId?: string): Promise<Record<st
   return out;
 }
 
-function toGallery(row: PackRow, authors: Record<string, { name: string; avatar?: string }>, ratings: Record<string, Rating & { mine?: number }>): GalleryPack {
-  const a = authors[row.owner_id] ?? { name: '?', avatar: undefined };
+function toGallery(row: PackRow, authors: Record<string, Author>, ratings: Record<string, Rating & { mine?: number }>): GalleryPack {
+  const a: Author = authors[row.owner_id] ?? { name: '?' };
   const r = ratings[row.id];
   return {
-    id: row.id, ownerId: row.owner_id, author: a.name, authorAvatar: a.avatar,
+    id: row.id, ownerId: row.owner_id, author: a.name, authorAvatar: a.avatar, authorBadge: a.badge, authorFrame: a.frame,
+    highlightUntil: row.highlight_until || undefined,
     name: row.name, description: row.description, version: row.version, icon: row.icon ?? undefined,
     textures: row.textures ?? {}, sounds: row.sounds ?? undefined, screenshots: row.screenshots ?? undefined, extra: row.extra ?? undefined,
     publishedAt: row.published_at ?? row.created_at, updatedAt: row.updated_at,

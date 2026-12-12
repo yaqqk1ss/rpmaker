@@ -147,6 +147,8 @@ export const en: typeof ru = {
       got: '+{n} px, streak {streak} d',
     },
     shop: {
+      cosmetics: 'Badges, frames and featuring', badges: 'Badges', frames: 'Avatar frames', itemBought: '“{name}” bought and equipped',
+      noItems: 'The shop is empty for now', worn: 'Equipped', wear: 'Equip',
       title: 'Exchange for Pro', week: 'Pro for a week', month: 'Pro for a month', buy: 'Exchange',
       have: 'Pro from Pixels until {date}', proSub: 'You already have Pro through a subscription, so there is no need to exchange Pixels yet. They will wait.',
       missing: '{n} px short', stock: 'You cannot stock up more than {days} days of Pro',
@@ -168,12 +170,34 @@ export const en: typeof ru = {
       votesLeft: 'Your votes: {used} of {cap}. Each vote gives +{reward} px.', noEntries: 'Nobody has entered yet.',
       vote: 'Vote', votedShort: 'Voted', voted: 'Vote counted', votedReward: 'Vote counted, +{n} px', ownEntry: 'This is your pack', entered: 'You are in the contest',
     },
+    ach: {
+      title: 'Achievements', got: 'Achievement “{name}”: +{n} px', soon: 'soon',
+      first_pack: 'First pack', first_packHint: 'Create your first pack with textures',
+      first_export: 'First export', first_exportHint: 'Download a pack or install it into the game',
+      first_collab: 'First shared session', first_collabHint: 'Arrives together with shared editing',
+    },
+    invite: {
+      title: 'Invite a friend', text: 'Send the link to a friend. When they sign up, confirm their email and create their first pack, you get +{n} px.',
+      link: 'Your invite link', copied: 'Link copied', stats: 'Signed up with your link: {invited}. Rewards received: {rewarded} of {cap}.',
+    },
+    items: {
+      pickaxe: 'Pickaxe', heart: 'Heart', creeper: 'Creeper', sword: 'Sword', flame: 'Flame', gem: 'Diamond', emerald: 'Emerald', star: 'Star',
+      grass: 'Grass', lapis: 'Lapis', redstone: 'Redstone', gold: 'Gold', amethyst: 'Amethyst', diamond: 'Diamond', rainbow: 'Rainbow',
+    },
+    highlight: {
+      chip: 'Featured', title: 'Feature a pack in the gallery',
+      text: 'A featured pack rises above the others in the gallery for a day and gets a gold frame. You can extend it, but not further than {hours} h ahead.',
+      noPacks: 'You need one of your published packs: not hidden and not a gallery copy.', pick: 'Pack', buy: 'One day for {n} px',
+      done: 'Pack featured until {date}', until: 'Featured until {date}', stock: 'Cannot feature more than {hours} h ahead',
+    },
     history: { title: 'History', empty: 'No operations yet' },
     kind: {
+      achievement: 'Achievement', invite: 'Invited friend', shop: 'Purchase', highlight: 'Pack featuring',
       daily: 'Daily bonus', buyWeek: 'Pro for a week', buyMonth: 'Pro for a month', vote: 'Contest vote', contest: 'Contest prize',
       admin: 'Adjustment', reset: 'Reset', bulk: 'Gift',
     },
     err: {
+      no_item: 'No such item', already_owned: 'Already bought', not_owned: 'Buy it first', not_available: 'Not available yet',
       failed: 'Something went wrong, please try again', not_authenticated: 'Sign in first', forbidden: 'Not available', frozen: 'Wallet is frozen',
       insufficient: 'Not enough Pixels', not_confirmed: 'Confirm your email to use this', already_claimed: 'Today’s bonus is already claimed',
       already_pro: 'You already have Pro through a subscription', stock_limit: 'Your Pro reserve is already at the maximum', bad_plan: 'Unknown option', bad_ref: 'Please try again',
@@ -554,7 +578,10 @@ export const en: typeof ru = {
       cancelConfirm: 'Cancel “{title}”? Entrants will get nothing.', eventClosed: 'Contest finished, winners: {n}',
       disqualify: 'Disqualify', restore: 'Restore', ledgerEmpty: 'No operations yet', byAdmin: 'admin {name}',
       cfgTitle: 'Pixels economy', cfgSaved: 'Settings saved', cfgBad: 'Whole non-negative numbers only',
+      shopTitle: 'Badge and frame shop', shopActive: 'On sale', shopSaved: 'Item saved', shopBadge: 'Badge', shopFrame: 'Frame', shopPrice: 'Price, px',
       cfg: {
+        rewardFirstPack: 'Achievement “First pack”, px', rewardFirstExport: 'Achievement “First export”, px', rewardFirstCollab: 'Achievement “First shared session”, px',
+        rewardInvite: 'Reward for an invited friend, px', inviteCap: 'Friend rewards per person', priceHighlight: 'Featuring a pack for a day, px', maxHighlightHours: 'Max hours of featuring ahead',
         priceWeek: 'Pro for a week, px', priceMonth: 'Pro for a month, px', maxProDays: 'Max days of Pro in reserve', dailyReward: 'Daily bonus, px',
         streakLen: 'Streak length, days', streakBonus: 'Streak bonus, px', voteReward: 'Reward per vote, px', voteCap: 'Votes per contest',
         voterMinAgeDays: 'Account age to vote, days',

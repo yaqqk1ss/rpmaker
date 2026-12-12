@@ -29,12 +29,15 @@ export interface User {
   partner?: boolean;
   partnerCode?: string;
   pxProUntil?: number;
+  badge?: string;
+  frame?: string;
 }
 
 interface ProfileRow {
   id: string; email: string; name: string; avatar: string | null; plan: Plan; banned: boolean;
   consent_terms_at: number; consent_terms_version: string; consent_marketing: boolean; consent_marketing_at: number | null;
   created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null; pro_px_until?: number | null;
+  px_badge?: string | null; px_frame?: string | null;
 }
 
 export { DAILY_LIMIT, PRO_PRICE, FREE_PRICE, RESET_PRICE };
@@ -104,6 +107,8 @@ function toUser(row: ProfileRow): User {
     id: row.id, email: row.email, name: row.name, avatar: row.avatar ?? undefined,
     plan: admin || row.is_partner || px ? 'pro' : row.plan,
     pxProUntil: pxOnly ? row.pro_px_until ?? undefined : undefined,
+    badge: row.px_badge ?? undefined,
+    frame: row.px_frame ?? undefined,
     role: admin ? 'admin' : 'user',
     banned: row.banned,
     consent: {
@@ -149,7 +154,7 @@ export const authApi = {
     const ref = cleanRef(opts.ref);
     if (ref) {
       let exists = false;
-      try { exists = await partnerApi.codeExists(ref); } catch { throw new AuthError('form', 'generic'); }
+      try { exists = await partnerApi.refExists(ref); } catch { throw new AuthError('form', 'generic'); }
       if (!exists) throw new AuthError('ref', 'refInvalid');
     }
 
@@ -258,11 +263,11 @@ export const authApi = {
     if (error || !data?.ok) throw new AuthError('form', 'resetCode');
   },
 
-  async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number; partner?: boolean } | null> {
+  async publicProfile(id: string): Promise<{ id: string; name: string; avatar?: string; plan: Plan; role: Role; createdAt: number; partner?: boolean; badge?: string; frame?: string } | null> {
     const { data: rows } = await supabase.rpc('get_public_profiles', { p_ids: [id] });
-    const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number; is_partner?: boolean } | undefined;
+    const data = (rows ?? [])[0] as { id: string; name: string; avatar: string | null; plan: Plan; banned: boolean; created_at: number; is_partner?: boolean; badge?: string | null; frame?: string | null } | undefined;
     if (!data || data.banned) return null;
-    return { id: data.id, name: data.name, avatar: data.avatar ?? undefined, plan: data.plan, role: 'user', createdAt: data.created_at, partner: data.is_partner || undefined };
+    return { id: data.id, name: data.name, avatar: data.avatar ?? undefined, plan: data.plan, role: 'user', createdAt: data.created_at, partner: data.is_partner || undefined, badge: data.badge ?? undefined, frame: data.frame ?? undefined };
   },
 
   admin: {

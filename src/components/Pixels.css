@@ -53,3 +53,21 @@
   .px-entry { grid-template-columns: 24px 40px 1fr auto; }
   .px-entry .btn { grid-column: 1 / -1; justify-self: end; }
 }
+
+.px-ach { display: grid; gap: 4px; }
+.px-ach-row { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.px-ach-row:last-child { border-bottom: 0; }
+.px-ach-mark { width: 22px; height: 22px; display: grid; place-items: center; background: var(--surface-3); color: #0e1015; }
+.px-ach-mark i { width: 8px; height: 8px; background: var(--bg-2); }
+.px-ach-mark svg { width: 16px; height: 16px; }
+.px-ach-done .px-ach-mark { background: var(--grass); }
+.px-ach-text { display: grid; gap: 2px; min-width: 0; }
+.px-ach-text .faint { font-size: 13px; }
+.px-ach-done .px-ach-text b { color: var(--grass-hi); }
+.px-invite-link { display: flex; gap: 10px; }
+.px-invite-link .input { flex: 1; min-width: 0; }
+.px-kind { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.px-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.px-item { display: grid; justify-items: center; gap: 8px; padding: 14px 10px; text-align: center; background: var(--bg-2); box-shadow: inset 0 0 0 2px var(--line-soft); }
+.px-item-on { box-shadow: inset 0 0 0 2px var(--grass); }
+.px-item-preview { height: 44px; display: grid; place-items: center; }

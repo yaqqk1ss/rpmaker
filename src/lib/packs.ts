@@ -7,6 +7,7 @@ import { useWebGate, webPackLimitReached } from './webGate';
 import { hashDataURL } from './textures';
 import { canCreate, loadQuota, recordCreate, useAuth } from './auth';
 import { supabase } from './supabaseClient';
+import { usePx } from './pixels';
 import { fingerprint, GalleryPack } from './gallery';
 import { AnimMeta, convertAnimations } from './anim';
 import { collectPackFiles } from './packFiles';
@@ -49,6 +50,7 @@ export interface Pack {
   publishedAt?: number;
   origin?: { id: string; author: string; name: string; hash: string };
   locked?: boolean;
+  highlightUntil?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -76,7 +78,7 @@ interface PackRow {
   icon: string | null; textures: Record<string, TextureEntry>; sounds: Record<string, SoundEntry> | null;
   screenshots: Screenshot[] | null; extra: Record<string, string> | null;
   hidden: boolean; locked: boolean; origin: Pack['origin'] | null;
-  created_at: number; updated_at: number; published_at: number | null;
+  created_at: number; updated_at: number; published_at: number | null; highlight_until?: number | null;
 }
 
 function fromRow(r: PackRow): Pack {
@@ -84,7 +86,7 @@ function fromRow(r: PackRow): Pack {
     id: r.id, ownerId: r.owner_id, name: r.name, description: r.description, version: r.version,
     icon: r.icon ?? undefined, textures: r.textures ?? {}, sounds: r.sounds ?? undefined,
     screenshots: r.screenshots ?? undefined, extra: r.extra ?? undefined,
-    hidden: r.hidden, locked: r.locked, origin: r.origin ?? undefined,
+    hidden: r.hidden, locked: r.locked, origin: r.origin ?? undefined, highlightUntil: r.highlight_until || undefined,
     createdAt: r.created_at, updatedAt: r.updated_at, publishedAt: r.published_at ?? undefined,
   };
 }
@@ -121,6 +123,14 @@ interface PacksState {
   duplicate(id: string): Promise<Pack | undefined>;
 }
 
+let lastPxCheck = 0;
+function checkFirstPack(p: Pack) {
+  if (p.locked || p.origin || !Object.keys(p.textures).length) return;
+  if (usePx.getState().achievements.has('first_pack') || Date.now() - lastPxCheck < 300000) return;
+  lastPxCheck = Date.now();
+  usePx.getState().refresh().catch(() => {});
+}
+
 const saveTimers = new Map<string, number>();
 const syncedExtra = new Map<string, Pack['extra']>();
 
@@ -135,6 +145,7 @@ export const usePacks = create<PacksState>((set, get) => {
       const unchanged = syncedExtra.has(id) && syncedExtra.get(id) === p.extra;
       const { error } = await supabase.from('packs').update(unchanged ? row : { ...row, extra }).eq('id', id);
       if (!error && !unchanged) syncedExtra.set(id, p.extra);
+      if (!error) checkFirstPack(p);
     }, 400));
   };
   const mutate = (id: string, fn: (p: Pack) => Pack) => {
@@ -159,6 +170,7 @@ export const usePacks = create<PacksState>((set, get) => {
       ]);
       if (get().ownerId !== ownerId) return;
       set({ packs: ((data ?? []) as PackRow[]).map(fromRow), loaded: true });
+      usePx.getState().refresh().catch(() => {});
     },
     async refresh() {
       const ownerId = get().ownerId;
@@ -194,6 +206,7 @@ export const usePacks = create<PacksState>((set, get) => {
       const pack = fromRow({ ...row, id: (data as { id: string }).id } as PackRow);
       set({ packs: [pack, ...get().packs] });
       if (!pack.locked && opts?.count !== false) recordCreate(ownerId);
+      if (!pack.locked && !pack.origin && Object.keys(pack.textures).length) usePx.getState().refresh().catch(() => {});
       return pack;
     },
     async saveFromGallery(g) {
@@ -283,7 +296,9 @@ export async function buildZip(pack: Pack): Promise<Uint8Array> {
 }
 
 export async function exportPack(pack: Pack, title?: string) {
-  return saveZip(safeFileName(pack.name), await buildZip(pack), title);
+  const ok = await saveZip(safeFileName(pack.name), await buildZip(pack), title);
+  if (ok) void usePx.getState().claim('first_export');
+  return ok;
 }
 
 export interface ImportedPack {

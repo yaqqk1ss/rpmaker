@@ -1,0 +1,20 @@
+.user-badge { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+
+.avatar-frame { display: inline-flex; flex: none; padding: var(--af, 2px); margin: var(--af, 2px); background: var(--fc1); box-shadow: 0 0 0 var(--af, 2px) var(--fc2); }
+.frame-grass { --fc1: #5fd068; --fc2: #2d7a36; }
+.frame-lapis { --fc1: #5b7cff; --fc2: #26308a; }
+.frame-redstone { --fc1: #ef4b4b; --fc2: #8a1c1c; }
+.frame-gold { --fc1: #f4b740; --fc2: #8a5f10; filter: drop-shadow(0 0 6px rgba(244, 183, 64, 0.55)); }
+.frame-amethyst { --fc1: #b06bff; --fc2: #5a2c93; }
+.frame-diamond { --fc1: #5ee6e0; --fc2: #1f8c96; filter: drop-shadow(0 0 6px rgba(94, 230, 224, 0.5)); }
+.frame-rainbow {
+  --fc1: #f4b740; --fc2: #1c2030;
+  background: linear-gradient(135deg, #ef4b4b, #f4b740, #5fd068, #3cc9c0, #5b7cff, #b06bff, #ef4b4b);
+  background-size: 300% 300%; animation: frame-shift 4s linear infinite;
+}
+@keyframes frame-shift { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+@media (prefers-reduced-motion: reduce) { .frame-rainbow { animation: none; } }
+
+.pack-card-hl { position: relative; box-shadow: inset 0 0 0 2px var(--gold), 0 0 18px rgba(244, 183, 64, 0.25) !important; }
+.hl-chip { position: absolute; top: 10px; left: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; font-size: 12px; font-weight: 700; color: #1c1405; background: var(--gold); }
+.hl-chip svg { width: 13px; height: 13px; }
