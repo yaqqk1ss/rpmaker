@@ -13,11 +13,12 @@ import { followApi } from '../lib/social';
 import { cleanRef, refLink } from '../lib/referral';
 import { copyText } from '../lib/clipboard';
 import { eur, eurToCents, partnerApi, Payout } from '../lib/partner';
+import { PixelsAdmin } from './admin/PixelsAdmin';
 import { useT } from '../i18n';
 import './Profile.css';
 import './AdminPanel.css';
 
-type Tab = 'users' | 'gallery' | 'shots' | 'refs';
+type Tab = 'users' | 'gallery' | 'shots' | 'refs' | 'px';
 type PendingShot = { pack: GalleryPack; shot: NonNullable<GalleryPack['screenshots']>[number] };
 
 const REVOKED_KEY = 'rpm.admin.revokedCodes';
@@ -181,6 +182,7 @@ export function AdminPanel() {
           <button className={`btn btn-sm ${tab === 'users' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('users')}>{t('admin.usersTab')}</button>
           <button className={`btn btn-sm ${tab === 'gallery' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('gallery')}>{t('admin.galleryTab')}</button>
           <button className={`btn btn-sm ${tab === 'refs' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('refs')}>{t('admin.refsTab')}</button>
+          <button className={`btn btn-sm ${tab === 'px' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('px')}>{t('admin.px.tab')}</button>
           <button className={`btn btn-sm ${tab === 'shots' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('shots')}>
             {t('admin.shotsTab')}{pendingShots.length > 0 && <span className="chip chip-gold">{pendingShots.length}</span>}
           </button>
@@ -338,6 +340,8 @@ export function AdminPanel() {
               </div>
             )}
           </>
+        ) : tab === 'px' ? (
+          <PixelsAdmin users={users} />
         ) : tab === 'shots' ? (
           <>
             {pendingShots.length === 0 ? <p className="muted">{t('admin.noShots')}</p> : (

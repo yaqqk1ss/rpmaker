@@ -28,12 +28,13 @@ export interface User {
   referredBy?: string;
   partner?: boolean;
   partnerCode?: string;
+  pxProUntil?: number;
 }
 
 interface ProfileRow {
   id: string; email: string; name: string; avatar: string | null; plan: Plan; banned: boolean;
   consent_terms_at: number; consent_terms_version: string; consent_marketing: boolean; consent_marketing_at: number | null;
-  created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null;
+  created_at: number; referred_by?: string | null; is_partner?: boolean; partner_code?: string | null; pro_px_until?: number | null;
 }
 
 export { DAILY_LIMIT, PRO_PRICE, FREE_PRICE, RESET_PRICE };
@@ -97,9 +98,12 @@ export class AuthError extends Error {
 
 function toUser(row: ProfileRow): User {
   const admin = ADMIN_EMAILS.includes(row.email);
+  const px = (row.pro_px_until ?? 0) > Date.now();
+  const pxOnly = px && !admin && !row.is_partner && row.plan !== 'pro';
   return {
     id: row.id, email: row.email, name: row.name, avatar: row.avatar ?? undefined,
-    plan: admin || row.is_partner ? 'pro' : row.plan,
+    plan: admin || row.is_partner || px ? 'pro' : row.plan,
+    pxProUntil: pxOnly ? row.pro_px_until ?? undefined : undefined,
     role: admin ? 'admin' : 'user',
     banned: row.banned,
     consent: {

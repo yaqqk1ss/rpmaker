@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { MergeModal } from '../components/MergeModal';
 import { PartnerPanel } from '../components/PartnerPanel';
+import { PixelsPanel } from '../components/PixelsPanel';
+import { PxCoin } from '../components/PxCoin';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
 import { PackThumb } from '../components/PackThumb';
@@ -23,6 +25,7 @@ import { manageSubscription, SubscriptionState } from '../lib/paddle';
 import { SubscriptionModal, subscriptionLine } from '../components/SubscriptionModal';
 import { exportPack, isVisible, Pack, usePacks } from '../lib/packs';
 import { useWebGate, webPackLimitReached } from '../lib/webGate';
+import { fmtPx, usePx } from '../lib/pixels';
 import { cmpVersion } from '../lib/versions';
 import { scaleDataURL } from '../lib/textures';
 import { ago, useT } from '../i18n';
@@ -52,7 +55,8 @@ export function Profile() {
   const [subOpen, setSubOpen] = useState(false);
   const [subState, setSubState] = useState<SubscriptionState | null>(null);
   const [subFailed, setSubFailed] = useState(false);
-  const [tab, setTab] = useState<'packs' | 'partner'>('packs');
+  const [tab, setTab] = useState<'packs' | 'pixels' | 'partner'>('packs');
+  const wallet = usePx((s) => s.wallet);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const loadSub = useCallback(async () => {
@@ -60,9 +64,10 @@ export function Profile() {
     try { setSubState(await manageSubscription('info')); } catch { setSubFailed(true); }
   }, []);
   useEffect(() => {
-    if (user.plan === 'pro') loadSub();
-  }, [user.id, user.plan, loadSub]);
-  const canManage = user.plan === 'pro' && (!user.partner || !!subState?.subscription);
+    if (user.plan === 'pro' && !user.pxProUntil) loadSub();
+  }, [user.id, user.plan, user.pxProUntil, loadSub]);
+  useEffect(() => { usePx.getState().refresh().catch(() => {}); }, [user.id]);
+  const canManage = user.plan === 'pro' && !user.pxProUntil && (!user.partner || !!subState?.subscription);
 
   const versions = useMemo(() => Array.from(new Set(packs.map((p) => p.version))).sort((a, b) => cmpVersion(b, a)), [packs]);
   const totalTextures = packs.reduce((n, p) => n + Object.keys(p.textures).length, 0);
@@ -161,8 +166,13 @@ export function Profile() {
               {user.partner
                 ? <span className="chip chip-gold"><Handshake /> {t('profile.planPartner')}</span>
                 : user.plan === 'pro'
-                  ? <span className="chip chip-gold"><Crown /> {t('profile.planPro')}</span>
+                  ? <span className="chip chip-gold"><Crown /> {user.pxProUntil ? t('px.shop.have', { date: new Date(user.pxProUntil).toLocaleDateString(t.locale) }) : t('profile.planPro')}</span>
                   : <span className="chip">{t('profile.planFree')}</span>}
+              {wallet && (
+                <button className="chip chip-gold px-chip" onClick={() => setTab('pixels')} title={t('px.title')}>
+                  <PxCoin size={14} /> {fmtPx(wallet.balance, t.locale)}
+                </button>
+              )}
               {canManage && (
                 <button className="btn btn-ghost btn-sm" onClick={() => { setSubOpen(true); loadSub(); }}>
                   <Settings2 /> {t('profile.manageSubscription')}
@@ -190,14 +200,13 @@ export function Profile() {
           )}
         </motion.section>
 
-        {user.partner && (
-          <div className="admin-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'packs'} className={`btn btn-sm ${tab === 'packs' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('packs')}>{t('profile.title')}</button>
-            <button role="tab" aria-selected={tab === 'partner'} className={`btn btn-sm ${tab === 'partner' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('partner')}><Handshake /> {t('partner.tab')}</button>
-          </div>
-        )}
+        <div className="admin-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'packs'} className={`btn btn-sm ${tab === 'packs' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('packs')}>{t('profile.title')}</button>
+          <button role="tab" aria-selected={tab === 'pixels'} className={`btn btn-sm ${tab === 'pixels' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('pixels')}><PxCoin size={14} /> {t('px.tab')}</button>
+          {user.partner && <button role="tab" aria-selected={tab === 'partner'} className={`btn btn-sm ${tab === 'partner' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('partner')}><Handshake /> {t('partner.tab')}</button>}
+        </div>
 
-        {user.partner && tab === 'partner' ? <PartnerPanel /> : (<>
+        {user.partner && tab === 'partner' ? <PartnerPanel /> : tab === 'pixels' ? <PixelsPanel /> : (<>
         <div className="packs-head">
           <h2 className="h-pixel">{t('profile.title')}</h2>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

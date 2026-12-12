@@ -19,30 +19,39 @@ export const legalEn: LegalSet = {
         '• Payments are handled by our payment partner, shown on the checkout page. The subscription renews automatically until you cancel; after cancelling, Pro stays active until the end of the paid period.',
         '• Refunds follow the Refund Policy.',
       ] },
-      { h: '4. Your packs and the gallery', p: [
+      { h: '4. Pixels (in-app currency)', p: [
+        '• Pixels (px) are RPMaker’s virtual in-app currency. They are earned by being active in the app: a daily bonus, voting and prizes in contests, and gifts from the team.',
+        '• Pixels are not sold for money, have no cash value, cannot be withdrawn, transferred to other users or exchanged for money. They are not electronic money, only a way to unlock features inside RPMaker.',
+        '• Pixels can be exchanged for Pro time at the prices shown in your profile. Pro from Pixels works like a purchased one but does not renew by itself, and the reserve of such Pro is capped at the maximum shown in your profile.',
+        '• An exchange cannot be undone: spent Pixels are not returned.',
+        '• We may change prices, reward amounts and contest rules. Saved Pixels do not guarantee any exchange in the future.',
+        '• You must not earn Pixels unfairly: with several accounts, by inflating votes or by bypassing limits. We may cancel such rewards, reset the balance, freeze the wallet and ban the account. Contest prizes are paid after an administrator’s check.',
+        '• When you delete your account, your Pixels and any remaining Pro from Pixels are lost without compensation.',
+      ] },
+      { h: '5. Your packs and the gallery', p: [
         '• You keep the rights to your work.',
         '• Packs are public by default: everyone can see them in the gallery and on your profile. Pro users can hide packs.',
         '• By publishing a pack, you allow other RPMaker users to view, rate, download and save a copy to their library, free of charge, for personal non-commercial use in Minecraft. This permission lasts while the pack is published.',
         '• You confirm you have the rights to everything you publish.',
       ] },
-      { h: '5. What is not allowed', p: [
+      { h: '6. What is not allowed', p: [
         '• Publishing other people’s packs unchanged or passing off someone else’s work as your own.',
         '• Infringing copyright or publishing illegal, offensive, sexual or violent content.',
         '• Trying to hack the app, bypass limits or payment, guess passwords or disrupt the service.',
         '• Creating accounts in bulk or to get around a ban.',
       ] },
-      { h: '6. Moderation', p: ['We may hide or remove content and restrict or ban accounts that break these terms. Where possible, we will tell you why. If you disagree, contact support.'] },
-      { h: '7. Minecraft', p: [
+      { h: '7. Moderation', p: ['We may hide or remove content and restrict or ban accounts that break these terms. Where possible, we will tell you why. If you disagree, contact support.'] },
+      { h: '8. Minecraft', p: [
         'RPMaker is not affiliated with Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Synergies AB.',
         'Original game textures are downloaded from Mojang’s servers to your device for personal use. When using them, you follow the Minecraft EULA and Minecraft Usage Guidelines. Packs based on Mojang textures may not be sold.',
       ] },
-      { h: '8. Liability', p: [
+      { h: '9. Liability', p: [
         'The app is provided “as is”. We work hard to keep it running but can’t guarantee it is error-free. Keep backups of important packs — the Download button makes a .zip.',
         'Nothing in these terms limits your statutory rights as a consumer.',
       ] },
-      { h: '9. Changes', p: ['We may update these terms. For significant changes, we’ll notify you in the app and ask you to accept the new version. If you don’t agree, you can delete your account.'] },
-      { h: '10. Governing law', p: ['These terms are governed by the law of the country where the RPMaker operator is registered. If you are an EU consumer, you keep the mandatory protections of your country’s law.'] },
-      { h: '11. Contact', p: ['Telegram: @{telegram}', 'Email: {email}'] },
+      { h: '10. Changes', p: ['We may update these terms. For significant changes, we’ll notify you in the app and ask you to accept the new version. If you don’t agree, you can delete your account.'] },
+      { h: '11. Governing law', p: ['These terms are governed by the law of the country where the RPMaker operator is registered. If you are an EU consumer, you keep the mandatory protections of your country’s law.'] },
+      { h: '12. Contact', p: ['Telegram: @{telegram}', 'Email: {email}'] },
     ],
   },
 
@@ -54,6 +63,7 @@ export const legalEn: LegalSet = {
       { h: '2. What data', p: [
         '• Account: email, nickname, profile picture, plan, sign-up date. Your password is never stored — only a strong hash of it (PBKDF2).',
         '• Content: packs, textures, names, descriptions, pack ratings.',
+        '• Pixels: wallet balance, transaction history, contest entries and votes.',
         '• Settings and consents: language, your cookie banner choice, the date you accepted the documents, newsletter consent, daily limit counter.',
         '• Payments: card details are processed by our payment partner and never reach us — we only receive the subscription status and amount.',
       ] },
@@ -103,6 +113,9 @@ export const legalEn: LegalSet = {
         'We reply within 5 business days. Refunds go back to the original payment method via our payment partner; how fast they arrive depends on your bank.',
       ] },
       { h: '6. When we may refuse', p: ['In cases of abuse: repeated purchases just to get refunds, accounts banned for breaking the terms, or payment fraud.'] },
+      { h: '7. Pixels', p: [
+        'Pixels have no cash value and are not refunded. Pro obtained with Pixels is not refunded either, because it was not paid for with money. If a technical error spent your Pixels without activating Pro, we will restore them.',
+      ] },
     ],
   },
 
@@ -140,6 +153,11 @@ export const legalEn: LegalSet = {
       ] },
       { h: '3. Name and description', p: ['Same limits as for screenshots: no insults, advertising, or other people’s personal data. An admin may hide the whole pack if the violation isn’t limited to the image.'] },
       { h: '4. Appeals', p: ['If a moderator rejected your content by mistake, contact support (Telegram @{telegram} or {email}) and name the pack.'] },
+      { h: '5. Contests', p: [
+        '• Enter only your own original pack: not a copy from the gallery and not someone else’s work.',
+        '• Do not ask for votes through multiple accounts, vote swaps or bots. Votes from suspicious accounts are not counted.',
+        '• An administrator may disqualify an entry, cancel a contest or reject a prize if the rules are broken.',
+      ] },
     ],
   },
 
