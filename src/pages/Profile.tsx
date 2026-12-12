@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera, Check, Copy, Crown, Download, Pencil, Plus, Search, Trash2, Layers, Clock, PackageOpen, X, Globe2, CalendarClock, Lock, LockOpen, EyeOff, ExternalLink,
-  Settings2, Handshake,
+  Settings2, Handshake, Combine,
 } from 'lucide-react';
+import { MergeModal } from '../components/MergeModal';
 import { PartnerPanel } from '../components/PartnerPanel';
 import { AppHeader } from '../components/AppHeader';
 import { Avatar } from '../components/Avatar';
@@ -21,6 +22,7 @@ import { AuthError, canCreate, createdToday, DAILY_LIMIT, NICK_MAX, NICK_MIN, PR
 import { manageSubscription, SubscriptionState } from '../lib/paddle';
 import { SubscriptionModal, subscriptionLine } from '../components/SubscriptionModal';
 import { exportPack, isVisible, Pack, usePacks } from '../lib/packs';
+import { useWebGate, webPackLimitReached } from '../lib/webGate';
 import { cmpVersion } from '../lib/versions';
 import { scaleDataURL } from '../lib/textures';
 import { ago, useT } from '../i18n';
@@ -46,6 +48,7 @@ export function Profile() {
   const [confirmDel, setConfirmDel] = useState<Pack | null>(null);
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [subOpen, setSubOpen] = useState(false);
   const [subState, setSubState] = useState<SubscriptionState | null>(null);
   const [subFailed, setSubFailed] = useState(false);
@@ -66,6 +69,7 @@ export function Profile() {
   const used = createdToday(user.id);
   const limit = DAILY_LIMIT[user.plan];
   const isLive = isVisible;
+  const mergeable = useMemo(() => packs.filter((p) => !p.locked), [packs]);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -83,6 +87,11 @@ export function Profile() {
   }, [packs, q, ver, sort, onlyIcon, onlyPublic, t.locale, user.plan]);
 
   const newPack = () => (canCreate(user) ? navigate('/editor') : setLimitOpen(true));
+  const openMerge = () => {
+    if (!canCreate(user)) setLimitOpen(true);
+    else if (webPackLimitReached(user.plan, packs.length)) useWebGate.getState().show();
+    else setMergeOpen(true);
+  };
   const openPack = (p: Pack) => (p.locked ? toast(t('editor.locked'), 'info') : navigate(`/editor/${p.id}`));
   async function onUnlock(p: Pack) {
     if (!(await unlock(p.id))) { setLimitOpen(true); return; }
@@ -193,6 +202,9 @@ export function Profile() {
           <h2 className="h-pixel">{t('profile.title')}</h2>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <RefreshButton onRefresh={() => Promise.all([usePacks.getState().refresh(), updateUser({})])} />
+            <button className="btn btn-ghost" onClick={openMerge} disabled={mergeable.length < 2} title={mergeable.length < 2 ? t('merge.empty') : t('merge.tip')}>
+              <Combine /> {t('merge.button')}
+            </button>
             <button className="btn btn-primary" onClick={newPack}><Plus /> {t('profile.newPack')}</button>
           </span>
         </div>
@@ -296,6 +308,9 @@ export function Profile() {
           </button>
         </div>
       </Modal>
+      <MergeModal open={mergeOpen} packs={mergeable} pro={user.plan === 'pro'} onClose={() => setMergeOpen(false)}
+        onNeedPro={() => setUpgrade(t('merge.proHint'))} onLimit={() => { setMergeOpen(false); setLimitOpen(true); }}
+        onCreated={() => setMergeOpen(false)} />
       <UpgradeModal open={upgrade !== null} reason={upgrade || undefined} onClose={() => setUpgrade(null)} />
       <LimitModal open={limitOpen} onClose={() => setLimitOpen(false)} />
     </div>
