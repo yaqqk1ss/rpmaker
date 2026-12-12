@@ -1,12 +1,45 @@
-.recolor { display: flex; flex-direction: column; gap: 16px; }
-.recolor-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.recolor { display: flex; flex-direction: column; gap: 18px; }
+.recolor-intro { margin: 0; font-size: 14px; color: var(--text-dim); }
+.recolor-compare {
+  position: sticky; top: -28px; z-index: 5; display: flex; flex-direction: column; gap: 8px; margin: 0 -28px; padding: 12px 28px;
+  background: var(--surface); box-shadow: 0 2px 0 var(--line-soft);
+}
+.recolor-line { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
+.recolor-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); }
+.recolor-tag.after { color: var(--grass); }
+.recolor-tiles { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .recolor-tile { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; box-shadow: inset 0 0 0 2px var(--line); }
 .recolor-tile canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.recolor-compare { align-self: flex-start; touch-action: none; user-select: none; }
-.recolor-sliders { display: flex; flex-direction: column; gap: 12px; }
-.recolor-row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 12px; font-size: 13px; }
-.recolor-row b { text-align: right; font-variant-numeric: tabular-nums; }
-.recolor-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.recolor-sec { display: flex; flex-direction: column; gap: 10px; }
+.recolor-sec h4 { margin: 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+.recolor-presets, .recolor-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.recolor-slider { display: flex; flex-direction: column; gap: 6px; }
+.recolor-slider-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recolor-slider-head b { font-size: 15px; font-weight: 600; }
+.recolor-val {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 0; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums;
+  color: var(--text-faint); background: transparent; cursor: default;
+}
+.recolor-val.on { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; }
+.recolor-val.on:hover { box-shadow: inset 0 0 0 2px var(--lapis); }
+.recolor-val svg { width: 12px; height: 12px; }
+.recolor-desc { margin: 0; font-size: 13px; color: var(--text-dim); }
+.recolor-track { position: relative; height: 16px; box-shadow: inset 0 0 0 2px var(--line); }
+.recolor-track::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-faint); pointer-events: none; }
+.recolor-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; position: relative; z-index: 1; }
+.recolor-range::-webkit-slider-runnable-track { height: 16px; background: transparent; }
+.recolor-range::-moz-range-track { height: 16px; background: transparent; }
+.recolor-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 24px; margin-top: -4px; background: #fff; border: 0; box-shadow: 0 0 0 3px #0e1015; }
+.recolor-range::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: #fff; box-shadow: 0 0 0 3px #0e1015; }
+.recolor-range:focus-visible { outline: none; }
+.recolor-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #0e1015, 0 0 0 5px var(--lapis); }
+.recolor-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); }
+.recolor-swatches { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: -4px 0 6px; font-size: 13px; color: var(--text-dim); }
+.recolor-pair { display: inline-flex; align-items: center; gap: 6px; }
+.recolor-pair i { width: 22px; height: 22px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18); }
+.recolor-pair b { font-weight: 400; color: var(--text-faint); }
+.recolor-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; box-shadow: inset 0 2px 0 var(--line-soft); padding-top: 14px; }
+.recolor-summary { margin: 0; font-size: 14px; font-weight: 600; }
 .recolor-note { margin: 0; }
 .recolor-actions { display: flex; align-items: center; gap: 12px; }
 .recolor-actions .grow { flex: 1; }
