@@ -259,6 +259,15 @@ export const en: typeof ru = {
       done: 'Textures recolored: {n}', undone: 'Textures restored: {n}', undoneSkipped: 'Textures restored: {n}. {m} more were edited by hand and left alone',
       failed: 'Could not recolor the pack',
     },
+    anim: {
+      title: 'Animation', frameOf: 'Frame {n} of {total}', play: 'Play', pause: 'Pause', playerTip: 'How the animation looks in the game',
+      speed: 'Ticks per frame', speedTip: 'The game runs 20 ticks per second. A bigger number makes the animation slower.', fps: '≈ {n} frames/s',
+      interpolate: 'Smooth blending', interpolateTip: 'The game blends neighbouring frames together for a smoother look',
+      left: 'Move frame left', right: 'Move frame right', add: 'Add frame (copy of the current one)', delete: 'Delete frame', off: 'Remove animation',
+      enable: 'Animation', enableTip: 'Turn this texture into an animation with several frames', enabled: 'Animation on, frames: {n}',
+      offTitle: 'Remove the animation?', offText: 'Only the first frame stays, the other {n} will be lost.', offBtn: 'Remove',
+      limitFree: 'The free plan allows up to {n} frames per animation. Pro allows up to {max}.', limitPro: 'An animation can’t have more than {n} frames',
+    },
     shots: {
       title: 'Pack screenshots', hint: 'Show how the pack looks in-game — this replaces the gallery preview. A moderator reviews photos before they go public, see the',
       rulesLink: 'public resource pack rules', added: 'Screenshot added', add: 'Add photo',

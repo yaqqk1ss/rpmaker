@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { clonePixels, Pixels } from '../../lib/textures';
+import { clonePixels, Pixels, resizeNearest } from '../../lib/textures';
+
+export { resizeNearest };
 
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect' | 'shade' | 'replace' | 'select';
 export type RGBA = [number, number, number, number];
@@ -24,6 +26,7 @@ interface EditorState {
   replaceKeepShade: boolean;
 
   path: string | null;
+  key: string | null;
   pixels: Pixels | null;
   original: Pixels | null;
   rev: number;
@@ -40,7 +43,7 @@ interface EditorState {
   histories: Record<string, { undo: Uint8ClampedArray[]; redo: Uint8ClampedArray[] }>;
 
   set(p: Partial<EditorState>): void;
-  open(path: string, pixels: Pixels, original: Pixels | null): void;
+  open(path: string, pixels: Pixels, original: Pixels | null, key?: string): void;
   close(): void;
   snapshot(): void;
   touch(): void;
@@ -87,6 +90,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   replaceKeepShade: true,
 
   path: null,
+  key: null,
   pixels: null,
   original: null,
   rev: 0,
@@ -106,25 +110,26 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (p.tool !== undefined && p.tool !== 'select') set({ selection: null });
     set(p);
   },
-  open: (path, pixels, original) => {
+  open: (path, pixels, original, key = path) => {
     const cur = get();
     const histories = { ...cur.histories };
-    if (cur.path && cur.pixels && cur.layers.length < 2 && (cur.undoStack.length || cur.redoStack.length)) {
-      delete histories[cur.path];
-      histories[cur.path] = { undo: cur.undoStack, redo: cur.redoStack };
+    const curKey = cur.key ?? cur.path;
+    if (curKey && cur.pixels && cur.layers.length < 2 && (cur.undoStack.length || cur.redoStack.length)) {
+      delete histories[curKey];
+      histories[curKey] = { undo: cur.undoStack, redo: cur.redoStack };
       const keys = Object.keys(histories);
       for (const k of keys.slice(0, Math.max(0, keys.length - MAX_HISTORIES))) delete histories[k];
     }
-    const saved = histories[path];
+    const saved = histories[key];
     const ok = saved && saved.undo.concat(saved.redo).every((d) => d.length === pixels.data.length);
-    delete histories[path];
+    delete histories[key];
     set({
-      path, pixels, original, histories,
+      path, key, pixels, original, histories,
       undoStack: ok ? saved.undo : [], redoStack: ok ? saved.redo : [],
       layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null, rev: cur.rev + 1,
     });
   },
-  close: () => set({ histories: {}, path: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
+  close: () => set({ histories: {}, path: null, key: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
 
   snapshot() {
     const { pixels, undoStack } = get();
@@ -450,18 +455,6 @@ export function upscale(p: Pixels, factor: number): Pixels {
   for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) {
     const s = ((Math.floor(y / factor) * p.w) + Math.floor(x / factor)) * 4;
     const d = (y * out.w + x) * 4;
-    out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
-  }
-  return out;
-}
-
-export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
-  if (p.w === w && p.h === h) return clonePixels(p);
-  const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const sx = Math.min(p.w - 1, Math.floor((x * p.w) / w));
-    const sy = Math.min(p.h - 1, Math.floor((y * p.h) / h));
-    const s = (sy * p.w + sx) * 4, d = (y * w + x) * 4;
     out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
   }
   return out;

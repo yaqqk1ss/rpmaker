@@ -8,11 +8,14 @@ import { hashDataURL } from './textures';
 import { canCreate, loadQuota, recordCreate, useAuth } from './auth';
 import { supabase } from './supabaseClient';
 import { fingerprint, GalleryPack } from './gallery';
+import { AnimMeta, convertAnimations, mcmetaFor } from './anim';
 
 export interface TextureEntry {
   path: string;
   data: string;
   px?: string;
+  thumb?: string;
+  anim?: AnimMeta;
   updatedAt: number;
 }
 
@@ -275,7 +278,11 @@ export async function buildZip(pack: Pack): Promise<Uint8Array> {
   for (const [path, data] of Object.entries(pack.extra ?? {})) zip.file(path, data, { base64: true });
   zip.file('pack.mcmeta', JSON.stringify(mcmeta(format, pack.description || pack.name), null, 2));
   if (pack.icon) zip.file('pack.png', b64(pack.icon), { base64: true });
-  for (const t of Object.values(pack.textures)) zip.file(TEX + toLegacyPath(t.path, format), b64(t.data), { base64: true });
+  for (const t of Object.values(pack.textures)) {
+    const file = TEX + toLegacyPath(t.path, format);
+    zip.file(file, b64(t.data), { base64: true });
+    if (t.anim) zip.file(file + '.mcmeta', JSON.stringify(mcmetaFor(t.anim), null, 2));
+  }
   for (const s of Object.values(pack.sounds ?? {})) zip.file(SND + s.path, b64(s.data), { base64: true });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -316,6 +323,8 @@ export async function importZip(file: File): Promise<ImportedPack> {
       extra[rel] = await entry.async('base64');
     }
   }
+  const converted = await convertAnimations(textures, extra);
+  for (const e of converted.entries) textures[e.path] = e;
   const name = file.name.replace(/\.zip$/i, '');
-  return { name, description, version: versionForFormat(format), icon, textures, extra };
+  return { name, description, version: versionForFormat(format), icon, textures, extra: converted.extra };
 }

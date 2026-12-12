@@ -63,7 +63,7 @@ export function RecolorModal({ open, pack, pro, onClose, onNeedPro, onApply }: P
         if (cache.current.has(path)) continue;
         const entry = pack.textures[path];
         if (!entry) continue;
-        try { cache.current.set(path, await loadPixels(entry.data)); } catch { continue; }
+        try { cache.current.set(path, await loadPixels(entry.thumb ?? entry.data)); } catch { continue; }
         if (!alive) return;
         setLoaded((l) => ({ ...l, [path]: cache.current.get(path)! }));
       }

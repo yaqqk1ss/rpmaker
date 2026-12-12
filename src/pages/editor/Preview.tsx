@@ -10,7 +10,7 @@ import { useT } from '../../i18n';
 type Mode = 'model' | 'tile' | 'flat';
 
 interface Props {
-  textures: Record<string, { data: string; updatedAt: number }>;
+  textures: Record<string, { data: string; thumb?: string; updatedAt: number }>;
   catalog: BaseCatalog | null;
 }
 
@@ -96,7 +96,7 @@ export function Preview({ textures, catalog }: Props) {
     let p = texCache.current.get(cacheKey);
     if (!p) {
       p = (async () => {
-        if (mine) return loadPixels(mine.data);
+        if (mine) return loadPixels(mine.thumb ?? mine.data);
         const d = catalog ? await readBase(catalog, key) : null;
         return d ? loadPixels(d) : null;
       })().catch(() => null);

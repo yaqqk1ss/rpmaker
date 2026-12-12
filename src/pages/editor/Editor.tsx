@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect, Film,
 } from 'lucide-react';
 import { exportPack, TextureEntry, usePacks } from '../../lib/packs';
 import { Recolor, recolorPixels } from '../../lib/recolor';
+import {
+  AnimMeta, animEntry, convertAnimations, DEFAULT_FRAMETIME, framesOf, MAX_FRAMES, plainEntry, recoloredEntry, splitFrames, withFrame,
+} from '../../lib/anim';
 import { useAuth } from '../../lib/auth';
 import {
-  BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, matchesQuery, pixelHash, pixelsToDataURL, prettyName, readBase, useVanillaProgress,
+  BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, matchesQuery, Pixels, prettyName, readBase, useVanillaProgress,
 } from '../../lib/textures';
 import { useVersions } from '../../lib/versions';
 import { useT } from '../../i18n';
@@ -22,6 +25,7 @@ import { Preview } from './Preview';
 import { LayersPanel } from './LayersPanel';
 import { PackPanel } from './PackPanel';
 import { RecolorModal } from './RecolorModal';
+import { AnimBar } from './AnimBar';
 import { SoundsPanel } from './SoundsPanel';
 import { AddTextureModal, LazyThumb } from './AddTextureModal';
 import { PublicSwitch } from './PublicSwitch';
@@ -79,9 +83,13 @@ export function Editor() {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [recoloring, setRecoloring] = useState(false);
   const [recolorUndo, setRecolorUndo] = useState<{ before: TextureEntry[]; afterPx: Record<string, string> } | null>(null);
+  const [confirmAnimOff, setConfirmAnimOff] = useState(false);
+  const [animReady, setAnimReady] = useState(false);
   const pngRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number>(undefined);
   const savePending = useRef(false);
+  const animRef = useRef<{ path: string; frames: Pixels[]; meta: AnimMeta; cur: number } | null>(null);
+  const [, bump] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => { useVersions.getState().load(); }, []);
   useEffect(() => {
@@ -103,15 +111,27 @@ export function Editor() {
     if (pack?.locked) { toast(t('editor.locked'), 'info'); navigate('/profile', { replace: true }); }
   }, [pack?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const commit = useCallback(() => {
+    const { pixels, layers, path } = useEditor.getState();
+    if (!pixels || !path || !id) return;
+    const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
+    const a = animRef.current;
+    if (a && a.path === path) {
+      a.frames = withFrame(a.frames, a.cur, flat);
+      setTexture(id, animEntry(path, a.frames, a.meta));
+    } else {
+      setTexture(id, plainEntry(path, flat));
+    }
+  }, [id, setTexture]);
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
   const flushSave = useCallback(() => {
     clearTimeout(saveTimer.current);
     savePending.current = false;
     setSaved('saved');
-    const { pixels, layers, path } = useEditor.getState();
-    if (!pixels || !path || !id) return;
-    const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
-    setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
-  }, [id, setTexture]);
+    commit();
+  }, [commit]);
 
   const openTexture = useCallback(async (path: string) => {
     const committed = useEditor.getState().commitFloating();
@@ -119,19 +139,49 @@ export function Editor() {
     const p = usePacks.getState().packs.find((x) => x.id === id);
     const entry = p?.textures[path];
     if (!entry) return;
+    const frames = await framesOf(entry).catch(() => null);
+    if (frames && entry.anim) {
+      animRef.current = { path, frames, meta: { frametime: entry.anim.frametime, interpolate: entry.anim.interpolate }, cur: 0 };
+      useEditor.getState().open(path, clonePixels(frames[0]), null, `${path}#0`);
+      setShowOriginal(false);
+      bump();
+      return;
+    }
     const [pixels, orig] = await Promise.all([
       loadPixels(entry.data),
       catalog ? readBase(catalog, path).then((d) => (d ? loadPixels(d) : null)) : Promise.resolve(null),
     ]);
+    animRef.current = null;
     useEditor.getState().open(path, pixels, orig);
     setShowOriginal(false);
+    bump();
   }, [id, catalog, flushSave]);
+  const openRef = useRef(openTexture);
+  openRef.current = openTexture;
 
   useEffect(() => {
+    if (!pack || pack.locked || animReady) return;
+    const packId = pack.id;
+    convertAnimations(pack.textures, pack.extra ?? {})
+      .then((res) => {
+        if (!res.entries.length) return;
+        usePacks.getState().setTextures(packId, res.entries);
+        usePacks.getState().patch(packId, { extra: res.extra });
+      })
+      .catch(() => {})
+      .finally(() => setAnimReady(true));
+  }, [pack?.id, pack?.locked, animReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!animReady) return;
     const first = pack && Object.keys(pack.textures).sort()[0];
     if (first && !useEditor.getState().path) openTexture(first);
-  }, [pack?.id, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => useEditor.getState().close(), []);
+  }, [pack?.id, catalog, animReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    clearTimeout(saveTimer.current);
+    if (savePending.current) commitRef.current();
+    useEditor.getState().close();
+  }, []);
 
   const save = useCallback(() => {
     setSaved('saving');
@@ -139,23 +189,11 @@ export function Editor() {
     savePending.current = true;
     saveTimer.current = window.setTimeout(() => {
       savePending.current = false;
-      const { pixels, layers, path } = useEditor.getState();
-      if (!pixels || !path || !id) return;
-      const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
-      setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
+      commit();
       setSaved('saved');
+      bump();
     }, 300);
-  }, [id, setTexture]);
-  useEffect(() => () => {
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current);
-      const { pixels, layers, path } = useEditor.getState();
-      if (pixels && path && id) {
-        const flat = layers.length > 1 ? compositeLayers(layers) : pixels;
-        setTexture(id, { path, data: pixelsToDataURL(flat), px: pixelHash(flat), updatedAt: Date.now() });
-      }
-    }
-  }, [id, setTexture]);
+  }, [commit]);
 
   useEffect(() => {
     useEditor.setState({ onCommit: save });
@@ -177,9 +215,111 @@ export function Editor() {
     }
   }
 
+  function openFrame(k: number, structural: boolean) {
+    const a = animRef.current;
+    if (!a) return;
+    a.cur = k;
+    if (structural) {
+      const histories = Object.fromEntries(Object.entries(useEditor.getState().histories).filter(([key]) => !key.startsWith(`${a.path}#`)));
+      useEditor.setState({ histories, undoStack: [], redoStack: [] });
+    }
+    useEditor.getState().open(a.path, clonePixels(a.frames[k]), null, `${a.path}#${k}`);
+    bump();
+  }
+
+  function selectFrame(k: number) {
+    const a = animRef.current;
+    if (!a || k === a.cur) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    openFrame(k, false);
+  }
+
+  function addFrame() {
+    const a = animRef.current;
+    if (!a) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const max = user.plan === 'pro' ? MAX_FRAMES.pro : MAX_FRAMES.free;
+    if (a.frames.length >= max) {
+      if (user.plan === 'pro') toast(t('editor.anim.limitPro', { n: max }), 'info');
+      else setUpgrade(t('editor.anim.limitFree', { n: max, max: MAX_FRAMES.pro }));
+      return;
+    }
+    const at = a.cur + 1;
+    a.frames = [...a.frames.slice(0, at), clonePixels(a.frames[a.cur]), ...a.frames.slice(at)];
+    openFrame(at, true);
+    commit();
+  }
+
+  function deleteFrame() {
+    const a = animRef.current;
+    if (!a || a.frames.length < 2) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    a.frames = a.frames.filter((_, i) => i !== a.cur);
+    openFrame(Math.min(a.cur, a.frames.length - 1), true);
+    commit();
+  }
+
+  function moveFrame(dir: -1 | 1) {
+    const a = animRef.current;
+    if (!a) return;
+    const to = a.cur + dir;
+    if (to < 0 || to >= a.frames.length) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const next = [...a.frames];
+    [next[a.cur], next[to]] = [next[to], next[a.cur]];
+    a.frames = next;
+    openFrame(to, true);
+    commit();
+  }
+
+  function changeMeta(patch: Partial<AnimMeta>) {
+    const a = animRef.current;
+    if (!a) return;
+    a.meta = { ...a.meta, ...patch };
+    bump();
+    save();
+  }
+
+  function enableAnim() {
+    const cur = useEditor.getState();
+    if (!cur.pixels || !cur.path || animRef.current?.path === cur.path) return;
+    cur.commitFloating();
+    flushSave();
+    const flat = cur.layers.length > 1 ? compositeLayers(cur.layers) : cur.pixels;
+    const frames = flat.h > flat.w && flat.h % flat.w === 0 ? splitFrames(flat, flat.w, flat.w) : [clonePixels(flat)];
+    animRef.current = { path: cur.path, frames, meta: { frametime: DEFAULT_FRAMETIME, interpolate: false }, cur: 0 };
+    openFrame(0, true);
+    commit();
+    toast(t('editor.anim.enabled', { n: frames.length }));
+  }
+
+  async function disableAnim() {
+    const a = animRef.current;
+    if (!a || !id) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    setConfirmAnimOff(false);
+    const first = a.frames[0];
+    const path = a.path;
+    animRef.current = null;
+    setTexture(id, plainEntry(path, first));
+    useEditor.setState({ histories: Object.fromEntries(Object.entries(useEditor.getState().histories).filter(([key]) => !key.startsWith(`${path}#`))), undoStack: [], redoStack: [] });
+    await openTexture(path);
+  }
+
+  function askDisableAnim() {
+    if ((animRef.current?.frames.length ?? 0) > 1) setConfirmAnimOff(true);
+    else disableAnim();
+  }
+
   async function doRemove(path: string) {
     if (!id) return;
     removeTexture(id, path);
+    if (animRef.current?.path === path) animRef.current = null;
     if (ed.path === path) useEditor.getState().close();
     setConfirmRemove(null);
     toast(t('editor.removed'), 'info');
@@ -215,7 +355,7 @@ export function Editor() {
         if (!entry) continue;
         const px = recolorPixels(await loadPixels(entry.data), recolor);
         before.push(entry);
-        after.push({ path: entry.path, data: pixelsToDataURL(px), px: pixelHash(px), updatedAt: Date.now() });
+        after.push(recoloredEntry(entry, px));
         if (i % 20 === 19) await new Promise((r) => setTimeout(r, 0));
       }
     } catch { toast(t('editor.recolor.failed'), 'err'); return; }
@@ -359,7 +499,7 @@ export function Editor() {
               {shown.map((e) => (
                 <motion.li key={e.path} layout initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }}>
                   <button className={`ed-item ${ed.path === e.path ? 'on' : ''}`} onClick={() => openTexture(e.path)}>
-                    <span className="ed-item-thumb checker"><img src={e.data} alt="" draggable={false} /></span>
+                    <span className="ed-item-thumb checker"><img src={e.thumb ?? e.data} alt="" draggable={false} /></span>
                     <span className="ed-item-text"><b>{prettyName(e.path)}</b><i>{e.path.replace(/\.png$/, '')}</i></span>
                   </button>
                   <button className="ed-item-del" aria-label={t('editor.removeAria', { name: prettyName(e.path) })} title={t('editor.removeTip')} onClick={() => setConfirmRemove(e.path)}><Trash2 /></button>
@@ -437,6 +577,11 @@ export function Editor() {
 
               <PixelCanvas showOriginal={showOriginal} onStrokeEnd={save} />
 
+              {animRef.current && animRef.current.path === ed.path && (
+                <AnimBar frames={animRef.current.frames} cur={animRef.current.cur} meta={animRef.current.meta} onSelect={selectFrame} onAdd={addFrame}
+                  onDelete={deleteFrame} onMove={moveFrame} onMeta={changeMeta} onOff={askDisableAnim} />
+              )}
+
               <div className="ed-bottom">
                 <span className="ed-path">
                   <b className="h-pixel">{prettyName(ed.path!)}</b>
@@ -451,6 +596,9 @@ export function Editor() {
                     </button>
                     <button className="btn btn-ghost btn-sm" onClick={resetToOriginal}><RotateCcw /> {t('editor.reset')}</button>
                   </>
+                )}
+                {!(animRef.current && animRef.current.path === ed.path) && (
+                  <button className="btn btn-ghost btn-sm" onClick={enableAnim} title={t('editor.anim.enableTip')}><Film /> {t('editor.anim.enable')}</button>
                 )}
                 <button className="btn btn-ghost btn-sm" onClick={() => pngRef.current?.click()}><Upload /> {t('editor.png')}</button>
                 <button className="btn btn-ghost btn-sm" onClick={doUpscale} title={t('editor.hdTip')}>
@@ -510,6 +658,13 @@ export function Editor() {
       <RecolorModal open={recoloring} pack={pack} pro={user.plan === 'pro'} onClose={() => setRecoloring(false)}
         onNeedPro={() => { setRecoloring(false); setUpgrade(t('editor.recolor.pro')); }} onApply={doRecolor} />
       <UpgradeModal open={upgrade !== null} reason={upgrade ?? undefined} onClose={() => setUpgrade(null)} />
+      <Modal open={confirmAnimOff} onClose={() => setConfirmAnimOff(false)} title={t('editor.anim.offTitle')} width={420}>
+        <p className="muted" style={{ marginTop: 0 }}>{t('editor.anim.offText', { n: Math.max(0, (animRef.current?.frames.length ?? 1) - 1) })}</p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 }}>
+          <button className="btn btn-ghost" onClick={() => setConfirmAnimOff(false)}>{t('common.cancel')}</button>
+          <button className="btn btn-danger" onClick={disableAnim}><Trash2 /> {t('editor.anim.offBtn')}</button>
+        </div>
+      </Modal>
       <Modal open={!!confirmRemove} onClose={() => setConfirmRemove(null)} title={t('editor.removeTitle')} width={420}>
         <p className="muted" style={{ marginTop: 0 }}>
           {t('editor.removeText', { name: confirmRemove ? prettyName(confirmRemove) : '' })}

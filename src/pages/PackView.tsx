@@ -161,7 +161,7 @@ export function PackView() {
             <div className="gal-tex">
               {Object.values(pack.textures).map((tx) => (
                 <figure key={tx.path} title={tx.path}>
-                  <span className="checker"><img src={tx.data} alt="" /></span>
+                  <span className="checker"><img src={tx.thumb ?? tx.data} alt="" /></span>
                   <figcaption>{prettyName(tx.path)}</figcaption>
                 </figure>
               ))}

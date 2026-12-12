@@ -12,6 +12,18 @@ export function clonePixels(p: Pixels): Pixels {
   return { w: p.w, h: p.h, data: new Uint8ClampedArray(p.data) };
 }
 
+export function resizeNearest(p: Pixels, w: number, h: number): Pixels {
+  if (p.w === w && p.h === h) return clonePixels(p);
+  const out: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sx = Math.min(p.w - 1, Math.floor((x * p.w) / w));
+    const sy = Math.min(p.h - 1, Math.floor((y * p.h) / h));
+    const s = (sy * p.w + sx) * 4, d = (y * w + x) * 4;
+    out.data[d] = p.data[s]; out.data[d + 1] = p.data[s + 1]; out.data[d + 2] = p.data[s + 2]; out.data[d + 3] = p.data[s + 3];
+  }
+  return out;
+}
+
 export function loadPixels(src: string): Promise<Pixels> {
   return new Promise((resolve, reject) => {
     const img = new Image();

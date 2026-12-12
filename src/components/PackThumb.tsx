@@ -12,7 +12,7 @@ export function PackThumb({ pack, size = 'card' }: { pack: Pack; size?: 'card' |
         <img src={pack.icon} alt="" className="pack-thumb-icon" draggable={false} />
       ) : tex.length ? (
         <div className="pack-thumb-mosaic" style={{ gridTemplateColumns: `repeat(${tex.length > 4 ? 3 : tex.length > 1 ? 2 : 1}, 1fr)` }}>
-          {tex.map((t) => <img key={t.path} src={t.data} alt="" draggable={false} />)}
+          {tex.map((t) => <img key={t.path} src={t.thumb ?? t.data} alt="" draggable={false} />)}
         </div>
       ) : (
         <div className="pack-thumb-empty"><LogoMark size={48} /></div>
