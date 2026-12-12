@@ -7,9 +7,11 @@ import {
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
   Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect, Film, Gamepad2,
 } from 'lucide-react';
-import { exportPack, TextureEntry, usePacks } from '../../lib/packs';
+import { exportPack, fingerprint, isUnchangedCopy, TextureEntry, usePacks } from '../../lib/packs';
 import { useGame } from '../../lib/game';
+import { applyPlan, Applied, Choice, Plan } from '../../lib/migrate';
 import { GameModal } from './GameModal';
+import { MigrateModal } from './MigrateModal';
 import { Recolor, recolorPixels } from '../../lib/recolor';
 import {
   AnimMeta, animEntry, convertAnimations, DEFAULT_FRAMETIME, framesOf, MAX_FRAMES, plainEntry, recoloredEntry, splitFrames, withFrame,
@@ -88,6 +90,8 @@ export function Editor() {
   const [recoloring, setRecoloring] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
+  const [migrating, setMigrating] = useState(false);
+  const [migrateUndo, setMigrateUndo] = useState<{ prevVersion: string; moved: Applied['moved']; dropped: TextureEntry[]; wasCopy: boolean } | null>(null);
   const liveHere = useGame((s) => s.liveId !== null && s.liveId === id);
   const [recolorUndo, setRecolorUndo] = useState<{ before: TextureEntry[]; afterPx: Record<string, string> } | null>(null);
   const [confirmAnimOff, setConfirmAnimOff] = useState(false);
@@ -390,6 +394,49 @@ export function Editor() {
     toast(t('editor.invAnim.done', { n: meta.frames }));
   }
 
+  function rehash(current: { origin?: { id: string; author: string; name: string; hash: string }; icon?: string }, textures: Record<string, TextureEntry>, wasCopy: boolean) {
+    return wasCopy && current.origin ? { ...current.origin, hash: fingerprint({ textures, icon: current.icon }) } : current.origin;
+  }
+
+  async function doMigrate(to: string, _plan: Plan, choices: Record<string, Choice>) {
+    if (!id) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    if (!current) return;
+    const applied = applyPlan(current.textures, choices);
+    const wasCopy = isUnchangedCopy(current);
+    usePacks.getState().patch(id, { version: to, textures: applied.textures, origin: rehash(current, applied.textures, wasCopy) });
+    setMigrateUndo({ prevVersion: current.version, moved: applied.moved, dropped: applied.dropped, wasCopy });
+    setMigrating(false);
+    animRef.current = null;
+    useEditor.getState().close();
+    toast(t('editor.migrate.done', { v: to, moved: applied.moved.length, dropped: applied.dropped.length }));
+  }
+
+  function undoMigrate() {
+    if (!id || !migrateUndo) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    if (!current) return;
+    const textures = { ...current.textures };
+    let restored = 0, skipped = 0;
+    for (const m of migrateUndo.moved) {
+      const now = textures[m.to];
+      if (!now || now.data !== m.entry.data || textures[m.from]) { skipped++; continue; }
+      delete textures[m.to];
+      textures[m.from] = { ...m.entry, updatedAt: Date.now() };
+      restored++;
+    }
+    for (const e of migrateUndo.dropped) if (!textures[e.path]) { textures[e.path] = { ...e, updatedAt: Date.now() }; restored++; }
+    usePacks.getState().patch(id, { version: migrateUndo.prevVersion, textures, origin: rehash(current, textures, migrateUndo.wasCopy) });
+    setMigrateUndo(null);
+    animRef.current = null;
+    useEditor.getState().close();
+    toast(skipped ? t('editor.migrate.undoneSkipped', { v: migrateUndo.prevVersion, n: restored, m: skipped }) : t('editor.migrate.undone', { v: migrateUndo.prevVersion }), 'info');
+  }
+
   function doInvRemove() {
     if (!id) return;
     const current = usePacks.getState().packs.find((p) => p.id === id);
@@ -680,7 +727,8 @@ export function Editor() {
               {tab === 'paint' ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
                 : tab === 'pack' ? (
                   <PackPanel pack={pack} onExport={doExport} exporting={exporting} onRecolor={() => setRecoloring(true)}
-                    canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} onInvAnim={() => setInvOpen(true)} />
+                    canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} onInvAnim={() => setInvOpen(true)}
+                    onMigrate={() => setMigrating(true)} canUndoMigrate={!!migrateUndo} onUndoMigrate={undoMigrate} />
                 )
                   : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
             </motion.div>
@@ -691,6 +739,8 @@ export function Editor() {
       <AddTextureModal open={adding} onClose={() => setAdding(false)} catalog={catalog} inPack={inPack} onAdd={addTextures} />
       <RecolorModal open={recoloring} pack={pack} pro={user.plan === 'pro'} onClose={() => setRecoloring(false)}
         onNeedPro={() => { setRecoloring(false); setUpgrade(t('editor.recolor.pro')); }} onApply={doRecolor} />
+      <MigrateModal open={migrating} pack={pack} pro={user.plan === 'pro'} onClose={() => setMigrating(false)}
+        onNeedPro={() => setUpgrade(t('editor.migrate.pro'))} onApply={doMigrate} />
       <GameModal open={gameOpen} pack={pack} pro={user.plan === 'pro'} onClose={() => setGameOpen(false)}
         onNeedPro={() => { setGameOpen(false); setUpgrade(t('editor.game.pro')); }} />
       <InventoryAnimModal open={invOpen} pack={pack} pro={user.plan === 'pro'} onClose={() => setInvOpen(false)} onApply={doInvApply} onRemove={doInvRemove} />

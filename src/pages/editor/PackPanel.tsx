@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X, Palette as PaletteIcon, Undo2, Crown, Film } from 'lucide-react';
+import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X, Palette as PaletteIcon, Undo2, Crown, Film, ArrowRightLeft } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { MAX_SCREENSHOTS, Pack, usePacks } from '../../lib/packs';
 import { readInvAnim } from '../../lib/invAnim';
@@ -64,9 +64,12 @@ interface PackPanelProps {
   canUndoRecolor: boolean;
   onUndoRecolor(): void;
   onInvAnim(): void;
+  onMigrate(): void;
+  canUndoMigrate: boolean;
+  onUndoMigrate(): void;
 }
 
-export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor, onUndoRecolor, onInvAnim }: PackPanelProps) {
+export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor, onUndoRecolor, onInvAnim, onMigrate, canUndoMigrate, onUndoMigrate }: PackPanelProps) {
   const t = useT();
   const inv = useMemo(() => readInvAnim(pack.extra), [pack.extra]);
   const plan = useAuth((s) => s.user?.plan);
@@ -116,6 +119,15 @@ export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor
           ))}
         </select>
       </label>
+
+      <div className="field">
+        <span>{t('editor.migrate.title')} {plan !== 'pro' && <Crown className="gold-ico" />}</span>
+        <p className="hint">{t('editor.migrate.hint')}</p>
+        <div className="icon-actions recolor-panel-actions">
+          <button className="btn btn-ghost btn-sm" onClick={onMigrate} disabled={!n}><ArrowRightLeft /> {t('editor.migrate.open')}</button>
+          {canUndoMigrate && <button className="btn btn-ghost btn-sm" onClick={onUndoMigrate}><Undo2 /> {t('editor.migrate.undo')}</button>}
+        </div>
+      </div>
 
       <div className="field">
         <span>{t('editor.packPanel.icon')}</span>
