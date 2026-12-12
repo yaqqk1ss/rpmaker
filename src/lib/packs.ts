@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import JSZip from 'jszip';
-import { formatFor, fromLegacyPath, mcmeta, toLegacyPath, versionForFormat } from './versions';
+import { fromLegacyPath, versionForFormat } from './versions';
 import { saveZip } from './platform';
 import { useWebGate, webPackLimitReached } from './webGate';
 import { hashDataURL } from './textures';
 import { canCreate, loadQuota, recordCreate, useAuth } from './auth';
 import { supabase } from './supabaseClient';
 import { fingerprint, GalleryPack } from './gallery';
-import { AnimMeta, convertAnimations, mcmetaFor } from './anim';
-import { inventoryFiles, isInternalPath, PROPS_PATH, STRIP_PATH } from './invAnim';
+import { AnimMeta, convertAnimations } from './anim';
+import { collectPackFiles } from './packFiles';
 
 export interface TextureEntry {
   path: string;
@@ -271,9 +271,6 @@ usePacks.subscribe((state, prev) => {
 });
 
 const TEX = 'assets/minecraft/textures/';
-const SND = 'assets/minecraft/sounds/';
-
-const b64 = (dataUrl: string) => dataUrl.split(',')[1];
 
 export function safeFileName(name: string) {
   return name.replace(/[\\/:*?"<>|]+/g, '').trim() || 'resourcepack';
@@ -281,21 +278,7 @@ export function safeFileName(name: string) {
 
 export async function buildZip(pack: Pack): Promise<Uint8Array> {
   const zip = new JSZip();
-  const format = formatFor(pack.version);
-  for (const [path, data] of Object.entries(pack.extra ?? {})) if (!isInternalPath(path)) zip.file(path, data, { base64: true });
-  const inventory = await inventoryFiles(pack.extra);
-  if (inventory) {
-    zip.file(STRIP_PATH, inventory.strip, { compression: 'STORE' });
-    zip.file(PROPS_PATH, inventory.props);
-  }
-  zip.file('pack.mcmeta', JSON.stringify(mcmeta(format, pack.description || pack.name), null, 2));
-  if (pack.icon) zip.file('pack.png', b64(pack.icon), { base64: true });
-  for (const t of Object.values(pack.textures)) {
-    const file = TEX + toLegacyPath(t.path, format);
-    zip.file(file, b64(t.data), { base64: true });
-    if (t.anim) zip.file(file + '.mcmeta', JSON.stringify(mcmetaFor(t.anim), null, 2));
-  }
-  for (const s of Object.values(pack.sounds ?? {})) zip.file(SND + s.path, b64(s.data), { base64: true });
+  for (const f of collectPackFiles(pack)) zip.file(f.path, await f.bytes(), f.store ? { compression: 'STORE' } : undefined);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

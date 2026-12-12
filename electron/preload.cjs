@@ -27,5 +27,12 @@ contextBridge.exposeInMainWorld('rpm', {
       return () => ipcRenderer.removeListener('vanilla:progress', h);
     },
   },
+  game: {
+    config: () => ipcRenderer.invoke('game:config'),
+    pickDir: () => ipcRenderer.invoke('game:pickDir'),
+    resetDir: () => ipcRenderer.invoke('game:resetDir'),
+    install: (req) => ipcRenderer.invoke('game:install', req),
+    openFolder: (packId) => ipcRenderer.invoke('game:openFolder', packId),
+  },
   saveZip: (name, bytes, title) => ipcRenderer.invoke('file:saveZip', name, bytes, title),
 });

@@ -1,7 +1,7 @@
 {
   "name": "rpmaker",
   "productName": "RPMaker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Редактор ресурспаков Minecraft",
   "private": true,
   "main": "electron/main.cjs",

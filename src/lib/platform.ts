@@ -23,7 +23,28 @@ interface RpmBridge {
     openFolder(): Promise<void>;
     onProgress(cb: (p: VanillaProgress) => void): () => void;
   };
+  game?: GameBridge;
   saveZip(name: string, bytes: Uint8Array, title?: string): Promise<string | null>;
+}
+
+export interface GameConfig { dir: string; isDefault: boolean; exists: boolean }
+export interface GameInstallRequest {
+  packId: string;
+  name: string;
+  mode: 'full' | 'delta';
+  files: { path: string; data: Uint8Array }[];
+  remove: string[];
+}
+export type GameInstallResult =
+  | { ok: true; folder: string; path: string; written: number; removed: number }
+  | { ok: false; error: string; detail?: string };
+
+export interface GameBridge {
+  config(): Promise<GameConfig | null>;
+  pickDir(): Promise<GameConfig | null>;
+  resetDir(): Promise<GameConfig | null>;
+  install(req: GameInstallRequest): Promise<GameInstallResult>;
+  openFolder(packId: string): Promise<boolean>;
 }
 
 declare global {
@@ -32,6 +53,7 @@ declare global {
 
 export const bridge = typeof window !== 'undefined' ? window.rpm : undefined;
 export const isDesktop = !!bridge?.isDesktop;
+export const gameBridge: GameBridge | undefined = bridge?.game;
 export const vanilla: RpmBridge['vanilla'] = bridge?.vanilla ?? webVanilla;
 
 export const DOWNLOAD_URL = 'https://github.com/yaqqk1ss/rpmaker/releases/latest/download/RPMaker-Setup.exe';

@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const JSZip = require('jszip');
+const game = require('./game.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const PROD_URL = 'https://rpmaker.xyz';
@@ -291,6 +292,42 @@ ipcMain.handle('file:saveZip', async (_e, name, bytes, title) => {
   fs.writeFileSync(filePath, Buffer.from(bytes));
   shell.showItemInFolder(filePath);
   return filePath;
+});
+
+function trusted(e) {
+  try { return new URL(e.senderFrame.url).origin === new URL(DEV_URL ?? PROD_URL).origin; } catch { return false; }
+}
+
+const gameConfig = () => game.resolveDir(app.getPath('userData'), app.getPath('appData'));
+
+ipcMain.handle('game:config', (e) => (trusted(e) ? gameConfig() : null));
+
+ipcMain.handle('game:pickDir', async (e) => {
+  if (!trusted(e)) return null;
+  const cur = gameConfig();
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    properties: ['openDirectory'], defaultPath: cur.exists ? cur.dir : app.getPath('appData'),
+  });
+  if (canceled || !filePaths[0]) return null;
+  game.writeConfig(app.getPath('userData'), filePaths[0]);
+  return gameConfig();
+});
+
+ipcMain.handle('game:resetDir', (e) => {
+  if (!trusted(e)) return null;
+  game.writeConfig(app.getPath('userData'), null);
+  return gameConfig();
+});
+
+ipcMain.handle('game:install', (e, req) => (trusted(e) ? game.install(gameConfig(), req) : { ok: false, error: 'denied' }));
+
+ipcMain.handle('game:openFolder', async (e, packId) => {
+  if (!trusted(e)) return false;
+  const cfg = gameConfig();
+  const found = cfg.exists && typeof packId === 'string' ? game.findFolder(cfg.dir, packId) : null;
+  const target = found ? found.folder : cfg.exists ? cfg.dir : null;
+  if (!target) return false;
+  return (await shell.openPath(target)) === '';
 });
 
 app.whenReady().then(() => {

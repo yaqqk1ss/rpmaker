@@ -10,6 +10,8 @@
 .ed-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .ed-saved svg { width: 14px; height: 14px; }
 .ed-top-actions { display: flex; gap: 8px; }
+.ed-game.live { color: var(--grass); box-shadow: inset 0 0 0 2px rgba(91, 208, 94, 0.45); }
+.ed-game.live svg { animation: game-pulse 1.4s ease-in-out infinite; }
 
 .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px 1fr 310px; }
 

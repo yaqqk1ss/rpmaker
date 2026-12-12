@@ -5,9 +5,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, Brush, Eraser, PaintBucket, Pipette, Slash, Square, SunMoon, Undo2, Redo2, Grid3x3,
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
-  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect, Film,
+  Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect, Film, Gamepad2,
 } from 'lucide-react';
 import { exportPack, TextureEntry, usePacks } from '../../lib/packs';
+import { useGame } from '../../lib/game';
+import { GameModal } from './GameModal';
 import { Recolor, recolorPixels } from '../../lib/recolor';
 import {
   AnimMeta, animEntry, convertAnimations, DEFAULT_FRAMETIME, framesOf, MAX_FRAMES, plainEntry, recoloredEntry, splitFrames, withFrame,
@@ -85,6 +87,8 @@ export function Editor() {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [recoloring, setRecoloring] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
+  const liveHere = useGame((s) => s.liveId !== null && s.liveId === id);
   const [recolorUndo, setRecolorUndo] = useState<{ before: TextureEntry[]; afterPx: Record<string, string> } | null>(null);
   const [confirmAnimOff, setConfirmAnimOff] = useState(false);
   const [animReady, setAnimReady] = useState(false);
@@ -184,6 +188,7 @@ export function Editor() {
     clearTimeout(saveTimer.current);
     if (savePending.current) commitRef.current();
     useEditor.getState().close();
+    useGame.getState().stopLive();
   }, []);
 
   const save = useCallback(() => {
@@ -495,6 +500,9 @@ export function Editor() {
             onClick={() => ed.undo() && save()}><Undo2 /></button>
           <button className="btn btn-ghost btn-icon btn-sm" title={t('editor.redo')} aria-label={t('editor.redo')} disabled={!ed.redoLen}
             onClick={() => ed.redo() && save()}><Redo2 /></button>
+          <button className={`btn btn-ghost btn-sm ed-game ${liveHere ? 'live' : ''}`} onClick={() => setGameOpen(true)} title={t('editor.game.tip')}>
+            <Gamepad2 /> {t('editor.game.button')}
+          </button>
           <button className="btn btn-primary btn-sm" onClick={doExport} disabled={exporting}>
             {exporting ? <Loader2 className="spin" /> : <Download />} {t('editor.export')}
           </button>
@@ -683,6 +691,8 @@ export function Editor() {
       <AddTextureModal open={adding} onClose={() => setAdding(false)} catalog={catalog} inPack={inPack} onAdd={addTextures} />
       <RecolorModal open={recoloring} pack={pack} pro={user.plan === 'pro'} onClose={() => setRecoloring(false)}
         onNeedPro={() => { setRecoloring(false); setUpgrade(t('editor.recolor.pro')); }} onApply={doRecolor} />
+      <GameModal open={gameOpen} pack={pack} pro={user.plan === 'pro'} onClose={() => setGameOpen(false)}
+        onNeedPro={() => { setGameOpen(false); setUpgrade(t('editor.game.pro')); }} />
       <InventoryAnimModal open={invOpen} pack={pack} pro={user.plan === 'pro'} onClose={() => setInvOpen(false)} onApply={doInvApply} onRemove={doInvRemove} />
       <UpgradeModal open={upgrade !== null} reason={upgrade ?? undefined} onClose={() => setUpgrade(null)} />
       <Modal open={confirmAnimOff} onClose={() => setConfirmAnimOff(false)} title={t('editor.anim.offTitle')} width={420}>

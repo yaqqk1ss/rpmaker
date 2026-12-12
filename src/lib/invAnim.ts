@@ -318,9 +318,3 @@ export function invProperties(meta: InvAnimMeta): string {
     'interpolate=false',
   ].join('\n') + '\n';
 }
-
-export async function inventoryFiles(extra?: Record<string, string>): Promise<{ strip: Uint8Array; props: string } | null> {
-  const meta = readInvAnim(extra);
-  if (!meta || !extra) return null;
-  return { strip: await buildInvStrip(extra, meta), props: invProperties(meta) };
-}
