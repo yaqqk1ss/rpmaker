@@ -7,7 +7,8 @@ import {
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
   Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect, Film, Gamepad2,
 } from 'lucide-react';
-import { exportPack, fingerprint, isUnchangedCopy, TextureEntry, usePacks } from '../../lib/packs';
+import { exportPack, fingerprint, getPack, isUnchangedCopy, TextureEntry, usePack, usePacks } from '../../lib/packs';
+import { useCollab } from '../../lib/collab';
 import { useGame } from '../../lib/game';
 import { applyPlan, Applied, Choice, Plan } from '../../lib/migrate';
 import { GameModal } from './GameModal';
@@ -35,6 +36,7 @@ import { AnimBar } from './AnimBar';
 import { SoundsPanel } from './SoundsPanel';
 import { AddTextureModal, LazyThumb } from './AddTextureModal';
 import { PublicSwitch } from './PublicSwitch';
+import { CollabBanner, CollabBar, CollabNotice, LeaveButton, LockBadge } from './CollabUI';
 import { UpgradeModal } from '../../components/UpgradeModal';
 import { Modal } from '../../components/Modal';
 import { toast } from '../../components/Toast';
@@ -63,12 +65,15 @@ function isTyping(el: EventTarget | null): boolean {
 
 const QUICK = ['block/stone.png', 'block/dirt.png', 'block/oak_planks.png', 'block/diamond_ore.png', 'item/diamond.png', 'item/iron_sword.png', 'item/apple.png', 'block/bricks.png', 'block/grass_block_side.png'];
 
-export function Editor() {
+export function Editor({ packId }: { packId?: string }) {
   const t = useT();
-  const { id } = useParams();
+  const params = useParams();
+  const id = packId ?? params.id;
   const navigate = useNavigate();
   const user = useAuth((s) => s.user)!;
-  const pack = usePacks((s) => s.packs.find((p) => p.id === id));
+  const guest = useCollab((s) => s.role === 'guest');
+  const hostName = useCollab((s) => s.members[s.hostId ?? '']?.name ?? '');
+  const pack = usePack(id);
   const loaded = usePacks((s) => s.loaded);
   const { setTexture, removeTexture } = usePacks();
 
@@ -117,7 +122,7 @@ export function Editor() {
   }, [pack?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const progress = useVanillaProgress((s) => (pack ? s.byId[pack.version] : undefined));
 
-  useEffect(() => { if (loaded && !pack) navigate('/profile', { replace: true }); }, [loaded, pack, navigate]);
+  useEffect(() => { if (loaded && !pack && !packId) navigate('/profile', { replace: true }); }, [loaded, pack, packId, navigate]);
   useEffect(() => {
     if (pack?.locked) { toast(t('editor.locked'), 'info'); navigate('/profile', { replace: true }); }
   }, [pack?.locked]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,9 +152,12 @@ export function Editor() {
   const openTexture = useCallback(async (path: string) => {
     const committed = useEditor.getState().commitFloating();
     if (committed || savePending.current) flushSave();
-    const p = usePacks.getState().packs.find((x) => x.id === id);
+    const p = getPack(id);
     const entry = p?.textures[path];
     if (!entry) return;
+    const prev = useEditor.getState().path;
+    if (prev && prev !== path) useCollab.getState().release(prev);
+    useCollab.getState().setPath(path);
     const frames = await framesOf(entry).catch(() => null);
     if (frames && entry.anim) {
       animRef.current = { path, frames, meta: { frametime: entry.anim.frametime, interpolate: entry.anim.interpolate }, cur: 0 };
@@ -169,9 +177,11 @@ export function Editor() {
   }, [id, catalog, flushSave]);
   const openRef = useRef(openTexture);
   openRef.current = openTexture;
+  const reopenRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     if (!pack || pack.locked || animReady) return;
+    if (guest) { setAnimReady(true); return; }
     const packId = pack.id;
     convertAnimations(pack.textures, pack.extra ?? {})
       .then((res) => {
@@ -193,9 +203,18 @@ export function Editor() {
     if (savePending.current) commitRef.current();
     useEditor.getState().close();
     useGame.getState().stopLive();
+    useCollab.getState().setPath(null);
   }, []);
 
   const save = useCallback(() => {
+    const cur = useEditor.getState().path;
+    const co = useCollab.getState();
+    if (cur && !co.canCommit(cur)) {
+      const holder = co.members[co.locks[cur]?.by ?? '']?.name ?? '';
+      toast(holder ? t('collab.busy', { name: holder }) : t('collab.offline'), 'err');
+      void reopenRef.current();
+      return;
+    }
     setSaved('saving');
     clearTimeout(saveTimer.current);
     savePending.current = true;
@@ -341,7 +360,7 @@ export function Editor() {
     if (!pack) return;
     setExporting(true);
     try {
-      const where = await exportPack(usePacks.getState().packs.find((p) => p.id === pack.id)!, t('editor.export'));
+      const where = await exportPack(getPack(pack.id)!, t('editor.export'));
       if (where) toast(t('editor.exported'));
     } catch { toast(t('editor.exportFail'), 'err'); }
     finally { setExporting(false); }
@@ -352,12 +371,24 @@ export function Editor() {
     useEditor.setState({ histories: {}, undoStack: [], redoStack: [] });
     if (cur) await openTexture(cur);
   }
+  reopenRef.current = reopenCurrent;
+
+  const remoteRev = useCollab((s) => s.remoteRev);
+  useEffect(() => {
+    if (!remoteRev) return;
+    const { remotePaths } = useCollab.getState();
+    const cur = useEditor.getState().path;
+    useEditor.getState().dropHistories(remotePaths);
+    if (!cur || !(remotePaths.includes('*') || remotePaths.includes(cur))) return;
+    if (savePending.current && useCollab.getState().locks[cur]?.by === user.id) return;
+    void openRef.current(cur);
+  }, [remoteRev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function doRecolor(paths: string[], recolor: Recolor) {
     if (!id) return;
     useEditor.getState().commitFloating();
     flushSave();
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     if (!current) return;
     const before: TextureEntry[] = [];
     const after: TextureEntry[] = [];
@@ -382,7 +413,7 @@ export function Editor() {
     if (!id) return;
     useEditor.getState().commitFloating();
     flushSave();
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     if (!current) return;
     try {
       const tex = await inventoryTextureFor(current);
@@ -402,7 +433,7 @@ export function Editor() {
     if (!id) return;
     useEditor.getState().commitFloating();
     flushSave();
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     if (!current) return;
     const applied = applyPlan(current.textures, choices);
     const wasCopy = isUnchangedCopy(current);
@@ -418,7 +449,7 @@ export function Editor() {
     if (!id || !migrateUndo) return;
     useEditor.getState().commitFloating();
     flushSave();
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     if (!current) return;
     const textures = { ...current.textures };
     let restored = 0, skipped = 0;
@@ -439,7 +470,7 @@ export function Editor() {
 
   function doInvRemove() {
     if (!id) return;
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     usePacks.getState().patch(id, { extra: withoutInvAnim(current?.extra) });
     toast(t('editor.invAnim.removed'), 'info');
   }
@@ -448,7 +479,7 @@ export function Editor() {
     if (!id || !recolorUndo) return;
     useEditor.getState().commitFloating();
     flushSave();
-    const current = usePacks.getState().packs.find((p) => p.id === id);
+    const current = getPack(id);
     if (!current) return;
     const restore = recolorUndo.before.filter((e) => current.textures[e.path]?.px === recolorUndo.afterPx[e.path]);
     const skipped = recolorUndo.before.length - restore.length;
@@ -530,7 +561,9 @@ export function Editor() {
   return (
     <div className="editor">
       <header className="ed-top">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile')}><ArrowLeft /> {t('editor.back')}</button>
+        {guest
+          ? <LeaveButton before={flushSave} onLeft={() => navigate('/profile')} />
+          : <button className="btn btn-ghost btn-sm" onClick={() => navigate('/profile')}><ArrowLeft /> {t('editor.back')}</button>}
         <div className="ed-title">
           <LogoMark size={22} />
           <b className="h-pixel">{pack.name || t('common.untitled')}</b>
@@ -540,21 +573,28 @@ export function Editor() {
               {saved === 'saving' ? <><Loader2 className="spin" /> {t('editor.saving')}</> : <><Check /> {t('editor.saved')}</>}
             </motion.span>
           </AnimatePresence>
-          <PublicSwitch pack={pack} onNeedPro={() => setUpgrade(t('editor.publish.blockPro'))} />
+          {!guest && <PublicSwitch pack={pack} onNeedPro={() => setUpgrade(t('editor.publish.blockPro'))} />}
+          {guest && <span className="chip">{t('collab.guestOf', { name: hostName })}</span>}
         </div>
         <div className="ed-top-actions">
           <button className="btn btn-ghost btn-icon btn-sm" title={t('editor.undo')} aria-label={t('editor.undo')} disabled={!ed.undoLen}
             onClick={() => ed.undo() && save()}><Undo2 /></button>
           <button className="btn btn-ghost btn-icon btn-sm" title={t('editor.redo')} aria-label={t('editor.redo')} disabled={!ed.redoLen}
             onClick={() => ed.redo() && save()}><Redo2 /></button>
-          <button className={`btn btn-ghost btn-sm ed-game ${liveHere ? 'live' : ''}`} onClick={() => setGameOpen(true)} title={t('editor.game.tip')}>
-            <Gamepad2 /> {t('editor.game.button')}
-          </button>
-          <button className="btn btn-primary btn-sm" onClick={doExport} disabled={exporting}>
-            {exporting ? <Loader2 className="spin" /> : <Download />} {t('editor.export')}
-          </button>
+          <CollabBar pack={pack} onNeedPro={() => setUpgrade(t('collab.pro'))} />
+          {!guest && (
+            <>
+              <button className={`btn btn-ghost btn-sm ed-game ${liveHere ? 'live' : ''}`} onClick={() => setGameOpen(true)} title={t('editor.game.tip')}>
+                <Gamepad2 /> {t('editor.game.button')}
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={doExport} disabled={exporting}>
+                {exporting ? <Loader2 className="spin" /> : <Download />} {t('editor.export')}
+              </button>
+            </>
+          )}
         </div>
       </header>
+      <CollabBanner />
 
       <div className="ed-body">
         <aside className="ed-left">
@@ -582,8 +622,9 @@ export function Editor() {
                   <button className={`ed-item ${ed.path === e.path ? 'on' : ''}`} onClick={() => openTexture(e.path)}>
                     <span className="ed-item-thumb checker"><img src={e.thumb ?? e.data} alt="" draggable={false} /></span>
                     <span className="ed-item-text"><b>{prettyName(e.path)}</b><i>{e.path.replace(/\.png$/, '')}</i></span>
+                    <LockBadge path={e.path} />
                   </button>
-                  <button className="ed-item-del" aria-label={t('editor.removeAria', { name: prettyName(e.path) })} title={t('editor.removeTip')} onClick={() => setConfirmRemove(e.path)}><Trash2 /></button>
+                  {!guest && <button className="ed-item-del" aria-label={t('editor.removeAria', { name: prettyName(e.path) })} title={t('editor.removeTip')} onClick={() => setConfirmRemove(e.path)}><Trash2 /></button>}
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -656,6 +697,7 @@ export function Editor() {
                 </div>
               </div>
 
+              <CollabNotice path={ed.path} />
               <PixelCanvas showOriginal={showOriginal} onStrokeEnd={save} />
 
               {animRef.current && animRef.current.path === ed.path && (
@@ -714,17 +756,17 @@ export function Editor() {
         </section>
 
         <aside className="ed-right">
-          <div className="ed-tabs" role="tablist">
+          {!guest && <div className="ed-tabs" role="tablist">
             {([['paint', t('editor.colors'), PaletteIcon], ['pack', t('editor.pack'), Settings2], ['sounds', t('editor.soundsTab'), Music2]] as const).map(([k, label, I]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
                 {tab === k && <motion.span layoutId="ed-tab" className="ed-tab-bg" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
                 <I /> <span>{label}</span>
               </button>
             ))}
-          </div>
+          </div>}
           <AnimatePresence mode="wait">
-            <motion.div key={tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
-              {tab === 'paint' ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
+            <motion.div key={guest ? 'paint' : tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
+              {tab === 'paint' || guest ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
                 : tab === 'pack' ? (
                   <PackPanel pack={pack} onExport={doExport} exporting={exporting} onRecolor={() => setRecoloring(true)}
                     canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} onInvAnim={() => setInvOpen(true)}

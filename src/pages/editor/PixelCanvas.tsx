@@ -4,6 +4,9 @@ import {
   shiftPixels, useEditor,
 } from './store';
 import { clonePixels, Pixels, rgbaToHex } from '../../lib/textures';
+import { useCollab } from '../../lib/collab';
+import { toast } from '../../components/Toast';
+import { RemoteCursors } from './CollabUI';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -14,6 +17,8 @@ interface Props {
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
 const HANDLE_GRAB_R = 14;
 const SNAP_PX = 8;
+
+let lastBusyToast = 0;
 
 const toImageData = (p: Pixels) => new ImageData(new Uint8ClampedArray(p.data), p.w, p.h);
 
@@ -385,10 +390,24 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function blocked(): boolean {
+    const cur = useEditor.getState().path;
+    if (!cur || useCollab.getState().gate(cur)) return false;
+    const now = Date.now();
+    if (now - lastBusyToast > 1500) {
+      lastBusyToast = now;
+      const c = useCollab.getState();
+      const l = c.locks[cur];
+      toast(l ? t('collab.busy', { name: c.members[l.by]?.name ?? '' }) : t('collab.offline'), 'info');
+    }
+    return true;
+  }
+
   function onDown(e: React.PointerEvent) {
     if (!pixels) return;
     if (e.button === 1) { beginPan(e); return; }
     if (moveActive) {
+      if (blocked()) return;
       const h = handleAt(e);
       if (h) beginResize(e, h); else beginMove(e);
       return;
@@ -406,6 +425,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       const fl = st.floating;
       const rect = fl ? { x: fl.x, y: fl.y, w: fl.buf.w, h: fl.buf.h } : st.selection;
       if (rect && x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h) {
+        if (!fl && blocked()) return;
         if (!fl) st.liftSelection(e.ctrlKey || e.metaKey);
         selDrag.current = { mode: 'move', sx: x, sy: y, px: e.clientX, py: e.clientY, ox: rect.x, oy: rect.y, moved: false };
       } else {
@@ -422,6 +442,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
       if (button === 2) st.pushRecent(rgbaToHex(c[0], c[1], c[2]));
       return;
     }
+    if (blocked()) return;
     st.snapshot();
     stroke.current = { button, start: [x, y], last: [x, y], shaded: new Set(), painted: new Set(), preview: [] };
 
@@ -449,6 +470,7 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
     if (moveActive) setHoverHandle(handleAt(e));
     const [x, y] = toCell(e);
     setHover((h) => (h && h[0] === x && h[1] === y ? h : [x, y]));
+    if (path && x >= 0 && y >= 0 && x < pixels.w && y < pixels.h) useCollab.getState().cursor(path, x, y);
     const sd = selDrag.current;
     if (sd) {
       if (!sd.moved && Math.hypot(e.clientX - sd.px, e.clientY - sd.py) < 3) return;
@@ -555,8 +577,9 @@ export function PixelCanvas({ showOriginal, onStrokeEnd }: Props) {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            onPointerLeave={() => { setHover(null); setHoverHandle(null); }}
+            onPointerLeave={() => { setHover(null); setHoverHandle(null); useCollab.getState().cursorOff(); }}
           />
+          <RemoteCursors path={path} zoom={zoom} />
           {showOriginal && <span className="canvas-badge">{t('editor.original')}</span>}
         </div>
       )}

@@ -23,7 +23,6 @@ export function AchievementsCard() {
       <div className="px-ach">
         {ACHIEVEMENTS.map((key) => {
           const ok = done.has(key);
-          const soon = key === 'first_collab' && !ok;
           return (
             <div key={key} className={`px-ach-row${ok ? ' px-ach-done' : ''}`}>
               <span className="px-ach-mark">{ok ? <Check /> : <i />}</span>
@@ -31,7 +30,7 @@ export function AchievementsCard() {
                 <b>{t(`px.ach.${key}`)}</b>
                 <span className="faint">{t(`px.ach.${key}Hint`)}</span>
               </span>
-              <span className="px-price">{soon ? <span className="chip">{t('px.ach.soon')}</span> : <><PxCoin size={16} /> +{fmtPx(rewardOf(config, key), t.locale)}</>}</span>
+              <span className="px-price"><PxCoin size={16} /> +{fmtPx(rewardOf(config, key), t.locale)}</span>
             </div>
           );
         })}

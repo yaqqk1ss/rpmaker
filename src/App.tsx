@@ -13,6 +13,7 @@ import { PackView } from './pages/PackView';
 import { PublicProfile } from './pages/PublicProfile';
 import { AdminPanel } from './pages/AdminPanel';
 import { Welcome } from './pages/Welcome';
+import { CollabJoin } from './pages/CollabJoin';
 import { useAuth } from './lib/auth';
 import { usePacks } from './lib/packs';
 import { WebLimitModal } from './components/WebLimitModal';
@@ -59,6 +60,7 @@ export function App() {
           <Route path="/editor" element={<Protected><Page><EditorStart /></Page></Protected>} />
           <Route path="/editor/:id" element={<Protected><Page><Editor /></Page></Protected>} />
           <Route path="/welcome" element={<Page><Welcome /></Page>} />
+          <Route path="/collab/:token" element={<Page><CollabJoin /></Page>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AnimatePresence>

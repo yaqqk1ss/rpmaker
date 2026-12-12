@@ -1,0 +1,8 @@
+.cj-wrap { min-height: calc(100vh - 80px); display: grid; place-items: center; padding: 24px; }
+.cj-card { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 32px 28px; width: min(480px, 100%); }
+.cj-card h1 { margin: 0; font-size: 20px; }
+.cj-card p { margin: 0; }
+.cj-pack { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+.cj-count { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.cj-count svg { width: 14px; height: 14px; }
+.cj-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }

@@ -73,6 +73,21 @@ export const isVisible = (p: Pack) => !p.hidden && !publishBlock(p);
 
 export type SaveResult = { pack: Pack; locked: boolean };
 
+export interface TextureChange { path: string; entry: TextureEntry | null }
+export interface PackHook {
+  active(id: string): boolean;
+  changed(id: string, changes: TextureChange[], before: Record<string, TextureEntry>): void;
+}
+let packHook: PackHook | null = null;
+export const setPackHook = (h: PackHook | null) => { packHook = h; };
+
+function diffTextures(a: Record<string, TextureEntry>, b: Record<string, TextureEntry>): TextureChange[] {
+  const out: TextureChange[] = [];
+  for (const k of Object.keys(b)) if (a[k] !== b[k]) out.push({ path: k, entry: b[k] });
+  for (const k of Object.keys(a)) if (!(k in b)) out.push({ path: k, entry: null });
+  return out;
+}
+
 interface PackRow {
   id: string; owner_id: string; name: string; description: string; version: string;
   icon: string | null; textures: Record<string, TextureEntry>; sounds: Record<string, SoundEntry> | null;
@@ -103,7 +118,11 @@ function toRow(p: Pack) {
 interface PacksState {
   ownerId: string | null;
   packs: Pack[];
+  shared: Pack[];
   loaded: boolean;
+  setShared(pack: Pack | null, id?: string): void;
+  applyRemote(id: string, changes: TextureChange[]): void;
+  flush(id: string): Promise<void>;
   load(ownerId: string): Promise<void>;
   refresh(): Promise<void>;
   create(p: Pick<Pack, 'name' | 'description' | 'version'> & Partial<Pack>, opts?: { count?: boolean; signal?: AbortSignal }): Promise<Pack>;
@@ -135,30 +154,72 @@ const saveTimers = new Map<string, number>();
 const syncedExtra = new Map<string, Pack['extra']>();
 
 export const usePacks = create<PacksState>((set, get) => {
+  const saveNow = async (id: string) => {
+    const p = get().packs.find((x) => x.id === id);
+    if (!p) return;
+    const { extra, ...row } = toRow(p);
+    const unchanged = syncedExtra.has(id) && syncedExtra.get(id) === p.extra;
+    const { error } = await supabase.from('packs').update(unchanged ? row : { ...row, extra }).eq('id', id);
+    if (!error && !unchanged) syncedExtra.set(id, p.extra);
+    if (!error) checkFirstPack(p);
+  };
   const persistPack = (id: string) => {
     clearTimeout(saveTimers.get(id));
-    saveTimers.set(id, window.setTimeout(async () => {
+    saveTimers.set(id, window.setTimeout(() => {
       saveTimers.delete(id);
-      const p = get().packs.find((x) => x.id === id);
-      if (!p) return;
-      const { extra, ...row } = toRow(p);
-      const unchanged = syncedExtra.has(id) && syncedExtra.get(id) === p.extra;
-      const { error } = await supabase.from('packs').update(unchanged ? row : { ...row, extra }).eq('id', id);
-      if (!error && !unchanged) syncedExtra.set(id, p.extra);
-      if (!error) checkFirstPack(p);
+      void saveNow(id);
     }, 400));
   };
   const mutate = (id: string, fn: (p: Pack) => Pack) => {
-    const before = get().packs.find((p) => p.id === id);
-    if (before && !syncedExtra.has(id)) syncedExtra.set(id, before.extra);
-    set({ packs: get().packs.map((p) => (p.id === id ? { ...fn(p), updatedAt: Date.now() } : p)) });
-    persistPack(id);
+    const own = get().packs.find((p) => p.id === id);
+    const before = own ?? get().shared.find((p) => p.id === id);
+    if (!before) return;
+    if (own && !syncedExtra.has(id)) syncedExtra.set(id, own.extra);
+    const next = { ...fn(before), updatedAt: Date.now() };
+    if (own) {
+      set({ packs: get().packs.map((p) => (p.id === id ? next : p)) });
+      persistPack(id);
+    } else {
+      set({ shared: get().shared.map((p) => (p.id === id ? next : p)) });
+    }
+    if (packHook?.active(id) && next.textures !== before.textures) {
+      const changes = diffTextures(before.textures, next.textures);
+      if (changes.length) packHook.changed(id, changes, before.textures);
+    }
   };
 
   return {
     ownerId: null,
     packs: [],
+    shared: [],
     loaded: false,
+    setShared(pack, id) {
+      if (!pack) { set({ shared: get().shared.filter((p) => p.id !== id) }); return; }
+      set({ shared: [...get().shared.filter((p) => p.id !== pack.id), pack] });
+    },
+    applyRemote(id, changes) {
+      const own = get().packs.some((p) => p.id === id);
+      const apply = (p: Pack): Pack => {
+        const textures = { ...p.textures };
+        for (const c of changes) {
+          if (c.entry) textures[c.path] = c.entry;
+          else delete textures[c.path];
+        }
+        return { ...p, textures, updatedAt: Date.now() };
+      };
+      if (own) {
+        set({ packs: get().packs.map((p) => (p.id === id ? apply(p) : p)) });
+        persistPack(id);
+      } else {
+        set({ shared: get().shared.map((p) => (p.id === id ? apply(p) : p)) });
+      }
+    },
+    async flush(id) {
+      if (!saveTimers.has(id)) return;
+      clearTimeout(saveTimers.get(id));
+      saveTimers.delete(id);
+      await saveNow(id);
+    },
     async load(ownerId) {
       if (get().ownerId === ownerId && get().loaded) return;
       set({ ownerId, loaded: false, packs: [] });
@@ -235,7 +296,7 @@ export const usePacks = create<PacksState>((set, get) => {
     async wipe() {
       saveTimers.forEach((t) => clearTimeout(t));
       saveTimers.clear();
-      set({ packs: [], loaded: false, ownerId: null });
+      set({ packs: [], shared: [], loaded: false, ownerId: null });
     },
     patch: (id, patch) => mutate(id, (p) => ({ ...p, ...patch })),
     setTexture: (id, entry) => mutate(id, (p) => ({ ...p, textures: { ...p.textures, [entry.path]: entry } })),
@@ -273,6 +334,13 @@ export const usePacks = create<PacksState>((set, get) => {
     },
   };
 });
+
+export const getPack = (id: string | undefined): Pack | undefined => {
+  if (!id) return undefined;
+  const s = usePacks.getState();
+  return s.packs.find((p) => p.id === id) ?? s.shared.find((p) => p.id === id);
+};
+export const usePack = (id: string | undefined) => usePacks((s) => (id ? s.packs.find((p) => p.id === id) ?? s.shared.find((p) => p.id === id) : undefined));
 
 const packsCacheKey = (ownerId: string) => `rpm.packs.cache.${ownerId}`;
 let packsCacheTimer: number | undefined;

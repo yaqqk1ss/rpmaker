@@ -45,6 +45,7 @@ interface EditorState {
   set(p: Partial<EditorState>): void;
   open(path: string, pixels: Pixels, original: Pixels | null, key?: string): void;
   close(): void;
+  dropHistories(paths: string[]): void;
   snapshot(): void;
   touch(): void;
   undo(): boolean;
@@ -130,6 +131,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
   },
   close: () => set({ histories: {}, path: null, key: null, pixels: null, original: null, undoStack: [], redoStack: [], layers: [], activeLayerId: null, moveActive: false, selection: null, floating: null }),
+
+  dropHistories(paths) {
+    const all = paths.includes('*');
+    const hit = (key: string) => all || paths.some((p) => key === p || key.startsWith(`${p}#`));
+    const histories = Object.fromEntries(Object.entries(get().histories).filter(([key]) => !hit(key)));
+    const cur = get().key ?? get().path;
+    set(cur && hit(cur) ? { histories, undoStack: [], redoStack: [] } : { histories });
+  },
 
   snapshot() {
     const { pixels, undoStack } = get();

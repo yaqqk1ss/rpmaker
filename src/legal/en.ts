@@ -35,6 +35,7 @@ export const legalEn: LegalSet = {
         '• Packs are public by default: everyone can see them in the gallery and on your profile. Pro users can hide packs.',
         '• By publishing a pack, you allow other RPMaker users to view, rate, download and save a copy to their library, free of charge, for personal non-commercial use in Minecraft. This permission lasts while the pack is published.',
         '• You confirm you have the rights to everything you publish.',
+        '• A Pro user can open their own pack for shared editing through a link. Everything guests draw or add in that session becomes part of the host’s pack, and the rights to the pack stay with the host. The host can end the session at any time. Guests cannot delete textures, or export or publish someone else’s pack. Only invite people you trust, and do not draw in someone else’s pack anything you have no rights to.',
       ] },
       { h: '6. What is not allowed', p: [
         '• Publishing other people’s packs unchanged or passing off someone else’s work as your own.',
@@ -66,6 +67,7 @@ export const legalEn: LegalSet = {
         '• Account: email, nickname, profile picture, plan, sign-up date. Your password is never stored — only a strong hash of it (PBKDF2).',
         '• Content: packs, textures, names, descriptions, pack ratings.',
         '• Pixels: wallet balance, transaction history, contest entries and votes, purchases, achievements, your invite link and who invited you.',
+        '• Shared editing: records of sessions and participants (who, when and in which pack). The contents of textures you edit together are relayed between participants through a real-time service and are saved only in the host’s pack.',
         '• Settings and consents: language, your cookie banner choice, the date you accepted the documents, newsletter consent, daily limit counter.',
         '• Payments: card details are processed by our payment partner and never reach us — we only receive the subscription status and amount.',
       ] },

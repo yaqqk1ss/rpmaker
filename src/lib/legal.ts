@@ -1,4 +1,4 @@
-export const LEGAL_VERSION = '2026-12-13';
+export const LEGAL_VERSION = '2026-12-14';
 
 export const SUPPORT = {
   telegram: 'Webwri',
