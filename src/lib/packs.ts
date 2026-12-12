@@ -107,6 +107,7 @@ interface PacksState {
   wipe(): Promise<void>;
   patch(id: string, patch: Partial<Pack>): void;
   setTexture(id: string, entry: TextureEntry): void;
+  setTextures(id: string, entries: TextureEntry[]): void;
   removeTexture(id: string, path: string): void;
   setSound(id: string, entry: SoundEntry): void;
   removeSound(id: string, path: string): void;
@@ -215,6 +216,11 @@ export const usePacks = create<PacksState>((set, get) => {
     },
     patch: (id, patch) => mutate(id, (p) => ({ ...p, ...patch })),
     setTexture: (id, entry) => mutate(id, (p) => ({ ...p, textures: { ...p.textures, [entry.path]: entry } })),
+    setTextures: (id, entries) => mutate(id, (p) => {
+      const textures = { ...p.textures };
+      for (const e of entries) textures[e.path] = e;
+      return { ...p, textures };
+    }),
     removeTexture: (id, path) => mutate(id, (p) => {
       const { [path]: _gone, ...rest } = p.textures;
       return { ...p, textures: rest };

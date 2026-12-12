@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X } from 'lucide-react';
+import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X, Palette as PaletteIcon, Undo2, Crown } from 'lucide-react';
+import { useAuth } from '../../lib/auth';
 import { MAX_SCREENSHOTS, Pack, usePacks } from '../../lib/packs';
 import { formatFor, formatLabel, useVersions, versionGroup } from '../../lib/versions';
 import { pixelsToDataURL, scaleDataURL } from '../../lib/textures';
@@ -54,8 +55,18 @@ function Screenshots({ pack }: { pack: Pack }) {
   );
 }
 
-export function PackPanel({ pack, onExport, exporting }: { pack: Pack; onExport(): void; exporting: boolean }) {
+interface PackPanelProps {
+  pack: Pack;
+  onExport(): void;
+  exporting: boolean;
+  onRecolor(): void;
+  canUndoRecolor: boolean;
+  onUndoRecolor(): void;
+}
+
+export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor, onUndoRecolor }: PackPanelProps) {
   const t = useT();
+  const plan = useAuth((s) => s.user?.plan);
   const patch = usePacks((s) => s.patch);
   const versions = useVersions((s) => s.list);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -128,6 +139,15 @@ export function PackPanel({ pack, onExport, exporting }: { pack: Pack; onExport(
           </div>
         </div>
         <span className="hint">{t('editor.packPanel.formatHint', { f: formatLabel(formatFor(pack.version)), n: t.p('plural.textures', n) })}</span>
+      </div>
+
+      <div className="field">
+        <span>{t('editor.recolor.title')} {plan !== 'pro' && <Crown className="gold-ico" />}</span>
+        <p className="hint">{t('editor.recolor.hint')}</p>
+        <div className="icon-actions recolor-panel-actions">
+          <button className="btn btn-ghost btn-sm" onClick={onRecolor} disabled={!n}><PaletteIcon /> {t('editor.recolor.open')}</button>
+          {canUndoRecolor && <button className="btn btn-ghost btn-sm" onClick={onUndoRecolor}><Undo2 /> {t('editor.recolor.undo')}</button>}
+        </div>
       </div>
 
       <Screenshots pack={pack} />

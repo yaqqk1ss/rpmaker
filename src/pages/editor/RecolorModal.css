@@ -1,0 +1,12 @@
+.recolor { display: flex; flex-direction: column; gap: 16px; }
+.recolor-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.recolor-tile { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; box-shadow: inset 0 0 0 2px var(--line); }
+.recolor-tile canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.recolor-compare { align-self: flex-start; touch-action: none; user-select: none; }
+.recolor-sliders { display: flex; flex-direction: column; gap: 12px; }
+.recolor-row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 12px; font-size: 13px; }
+.recolor-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.recolor-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.recolor-note { margin: 0; }
+.recolor-actions { display: flex; align-items: center; gap: 12px; }
+.recolor-actions .grow { flex: 1; }

@@ -250,6 +250,15 @@ export const en: typeof ru = {
       inGame: 'How the pack looks in the game', formatHint: 'pack_format {f} · {n}', export: 'Export .zip',
       iconUpdated: 'Pack icon updated', iconFromTex: 'Icon created from the current texture',
     },
+    recolor: {
+      title: 'Recolor pack', hint: 'Shift hue, saturation and brightness of every texture in the pack at once. Preview is free.',
+      open: 'Recolor pack', undo: 'Undo recolor', modalTitle: 'Recolor the whole pack', preview: 'Preview',
+      hue: 'Hue', sat: 'Saturation', light: 'Brightness', scope: 'What to recolor', reset: 'Reset',
+      compare: 'Hold to see the original', note: 'Double-click a slider to set it back to zero. Gray and white pixels do not change hue.',
+      apply: 'Apply', applying: 'Recoloring…', pro: 'Recoloring the whole pack is available on Pro.',
+      done: 'Textures recolored: {n}', undone: 'Textures restored: {n}', undoneSkipped: 'Textures restored: {n}. {m} more were edited by hand and left alone',
+      failed: 'Could not recolor the pack',
+    },
     shots: {
       title: 'Pack screenshots', hint: 'Show how the pack looks in-game — this replaces the gallery preview. A moderator reviews photos before they go public, see the',
       rulesLink: 'public resource pack rules', added: 'Screenshot added', add: 'Add photo',

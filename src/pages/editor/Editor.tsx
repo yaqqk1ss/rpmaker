@@ -7,7 +7,8 @@ import {
   FlipHorizontal2, ZoomIn, ZoomOut, Plus, Search, Trash2, Eye, RotateCcw, Upload, Maximize2, Download,
   Loader2, Check, Crown, Palette as PaletteIcon, Settings2, Layers, Music2, Move, Replace, ArrowRight, BoxSelect,
 } from 'lucide-react';
-import { exportPack, usePacks } from '../../lib/packs';
+import { exportPack, TextureEntry, usePacks } from '../../lib/packs';
+import { Recolor, recolorPixels } from '../../lib/recolor';
 import { useAuth } from '../../lib/auth';
 import {
   BaseCatalog, categoryOf, clonePixels, getCatalog, loadPixels, matchesQuery, pixelHash, pixelsToDataURL, prettyName, readBase, useVanillaProgress,
@@ -20,6 +21,7 @@ import { Palette } from './Palette';
 import { Preview } from './Preview';
 import { LayersPanel } from './LayersPanel';
 import { PackPanel } from './PackPanel';
+import { RecolorModal } from './RecolorModal';
 import { SoundsPanel } from './SoundsPanel';
 import { AddTextureModal, LazyThumb } from './AddTextureModal';
 import { PublicSwitch } from './PublicSwitch';
@@ -75,6 +77,8 @@ export function Editor() {
   const [exporting, setExporting] = useState(false);
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [recoloring, setRecoloring] = useState(false);
+  const [recolorUndo, setRecolorUndo] = useState<{ before: TextureEntry[]; afterPx: Record<string, string> } | null>(null);
   const pngRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number>(undefined);
   const savePending = useRef(false);
@@ -189,6 +193,51 @@ export function Editor() {
       if (where) toast(t('editor.exported'));
     } catch { toast(t('editor.exportFail'), 'err'); }
     finally { setExporting(false); }
+  }
+
+  async function reopenCurrent() {
+    const cur = useEditor.getState().path;
+    useEditor.setState({ histories: {}, undoStack: [], redoStack: [] });
+    if (cur) await openTexture(cur);
+  }
+
+  async function doRecolor(paths: string[], recolor: Recolor) {
+    if (!id) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    if (!current) return;
+    const before: TextureEntry[] = [];
+    const after: TextureEntry[] = [];
+    try {
+      for (let i = 0; i < paths.length; i++) {
+        const entry = current.textures[paths[i]];
+        if (!entry) continue;
+        const px = recolorPixels(await loadPixels(entry.data), recolor);
+        before.push(entry);
+        after.push({ path: entry.path, data: pixelsToDataURL(px), px: pixelHash(px), updatedAt: Date.now() });
+        if (i % 20 === 19) await new Promise((r) => setTimeout(r, 0));
+      }
+    } catch { toast(t('editor.recolor.failed'), 'err'); return; }
+    usePacks.getState().setTextures(id, after);
+    setRecolorUndo({ before, afterPx: Object.fromEntries(after.map((e) => [e.path, e.px!])) });
+    setRecoloring(false);
+    await reopenCurrent();
+    toast(t('editor.recolor.done', { n: after.length }));
+  }
+
+  async function undoRecolor() {
+    if (!id || !recolorUndo) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    if (!current) return;
+    const restore = recolorUndo.before.filter((e) => current.textures[e.path]?.px === recolorUndo.afterPx[e.path]);
+    const skipped = recolorUndo.before.length - restore.length;
+    if (restore.length) usePacks.getState().setTextures(id, restore.map((e) => ({ ...e, updatedAt: Date.now() })));
+    setRecolorUndo(null);
+    await reopenCurrent();
+    toast(skipped ? t('editor.recolor.undoneSkipped', { n: restore.length, m: skipped }) : t('editor.recolor.undone', { n: restore.length }), 'info');
   }
 
   function resetToOriginal() {
@@ -447,7 +496,10 @@ export function Editor() {
           <AnimatePresence mode="wait">
             <motion.div key={tab} className="ed-right-body" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.16 }}>
               {tab === 'paint' ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
-                : tab === 'pack' ? <PackPanel pack={pack} onExport={doExport} exporting={exporting} />
+                : tab === 'pack' ? (
+                  <PackPanel pack={pack} onExport={doExport} exporting={exporting} onRecolor={() => setRecoloring(true)}
+                    canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} />
+                )
                   : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
             </motion.div>
           </AnimatePresence>
@@ -455,6 +507,8 @@ export function Editor() {
       </div>
 
       <AddTextureModal open={adding} onClose={() => setAdding(false)} catalog={catalog} inPack={inPack} onAdd={addTextures} />
+      <RecolorModal open={recoloring} pack={pack} pro={user.plan === 'pro'} onClose={() => setRecoloring(false)}
+        onNeedPro={() => { setRecoloring(false); setUpgrade(t('editor.recolor.pro')); }} onApply={doRecolor} />
       <UpgradeModal open={upgrade !== null} reason={upgrade ?? undefined} onClose={() => setUpgrade(null)} />
       <Modal open={!!confirmRemove} onClose={() => setConfirmRemove(null)} title={t('editor.removeTitle')} width={420}>
         <p className="muted" style={{ marginTop: 0 }}>
