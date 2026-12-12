@@ -9,6 +9,7 @@ import { canCreate, loadQuota, recordCreate, useAuth } from './auth';
 import { supabase } from './supabaseClient';
 import { fingerprint, GalleryPack } from './gallery';
 import { AnimMeta, convertAnimations, mcmetaFor } from './anim';
+import { inventoryFiles, isInternalPath, PROPS_PATH, STRIP_PATH } from './invAnim';
 
 export interface TextureEntry {
   path: string;
@@ -121,6 +122,7 @@ interface PacksState {
 }
 
 const saveTimers = new Map<string, number>();
+const syncedExtra = new Map<string, Pack['extra']>();
 
 export const usePacks = create<PacksState>((set, get) => {
   const persistPack = (id: string) => {
@@ -129,10 +131,15 @@ export const usePacks = create<PacksState>((set, get) => {
       saveTimers.delete(id);
       const p = get().packs.find((x) => x.id === id);
       if (!p) return;
-      await supabase.from('packs').update(toRow(p)).eq('id', id);
+      const { extra, ...row } = toRow(p);
+      const unchanged = syncedExtra.has(id) && syncedExtra.get(id) === p.extra;
+      const { error } = await supabase.from('packs').update(unchanged ? row : { ...row, extra }).eq('id', id);
+      if (!error && !unchanged) syncedExtra.set(id, p.extra);
     }, 400));
   };
   const mutate = (id: string, fn: (p: Pack) => Pack) => {
+    const before = get().packs.find((p) => p.id === id);
+    if (before && !syncedExtra.has(id)) syncedExtra.set(id, before.extra);
     set({ packs: get().packs.map((p) => (p.id === id ? { ...fn(p), updatedAt: Date.now() } : p)) });
     persistPack(id);
   };
@@ -275,7 +282,12 @@ export function safeFileName(name: string) {
 export async function buildZip(pack: Pack): Promise<Uint8Array> {
   const zip = new JSZip();
   const format = formatFor(pack.version);
-  for (const [path, data] of Object.entries(pack.extra ?? {})) zip.file(path, data, { base64: true });
+  for (const [path, data] of Object.entries(pack.extra ?? {})) if (!isInternalPath(path)) zip.file(path, data, { base64: true });
+  const inventory = await inventoryFiles(pack.extra);
+  if (inventory) {
+    zip.file(STRIP_PATH, inventory.strip, { compression: 'STORE' });
+    zip.file(PROPS_PATH, inventory.props);
+  }
   zip.file('pack.mcmeta', JSON.stringify(mcmeta(format, pack.description || pack.name), null, 2));
   if (pack.icon) zip.file('pack.png', b64(pack.icon), { base64: true });
   for (const t of Object.values(pack.textures)) {

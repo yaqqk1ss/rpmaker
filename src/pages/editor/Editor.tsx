@@ -25,6 +25,8 @@ import { Preview } from './Preview';
 import { LayersPanel } from './LayersPanel';
 import { PackPanel } from './PackPanel';
 import { RecolorModal } from './RecolorModal';
+import { InventoryAnimModal } from './InventoryAnimModal';
+import { INV_TEXTURE, inventoryTextureFor, InvAnimMeta, withInvAnim, withoutInvAnim } from '../../lib/invAnim';
 import { AnimBar } from './AnimBar';
 import { SoundsPanel } from './SoundsPanel';
 import { AddTextureModal, LazyThumb } from './AddTextureModal';
@@ -82,6 +84,7 @@ export function Editor() {
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [recoloring, setRecoloring] = useState(false);
+  const [invOpen, setInvOpen] = useState(false);
   const [recolorUndo, setRecolorUndo] = useState<{ before: TextureEntry[]; afterPx: Record<string, string> } | null>(null);
   const [confirmAnimOff, setConfirmAnimOff] = useState(false);
   const [animReady, setAnimReady] = useState(false);
@@ -366,6 +369,29 @@ export function Editor() {
     toast(t('editor.recolor.done', { n: after.length }));
   }
 
+  async function doInvApply(frames: string[], meta: InvAnimMeta) {
+    if (!id) return;
+    useEditor.getState().commitFloating();
+    flushSave();
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    if (!current) return;
+    try {
+      const tex = await inventoryTextureFor(current);
+      if (tex) usePacks.getState().setTexture(id, tex);
+      usePacks.getState().patch(id, { extra: withInvAnim(current.extra, frames, meta) });
+    } catch { toast(t('editor.invAnim.failed'), 'err'); return; }
+    setInvOpen(false);
+    if (useEditor.getState().path === INV_TEXTURE) await reopenCurrent();
+    toast(t('editor.invAnim.done', { n: meta.frames }));
+  }
+
+  function doInvRemove() {
+    if (!id) return;
+    const current = usePacks.getState().packs.find((p) => p.id === id);
+    usePacks.getState().patch(id, { extra: withoutInvAnim(current?.extra) });
+    toast(t('editor.invAnim.removed'), 'info');
+  }
+
   async function undoRecolor() {
     if (!id || !recolorUndo) return;
     useEditor.getState().commitFloating();
@@ -646,7 +672,7 @@ export function Editor() {
               {tab === 'paint' ? (<><Preview textures={pack.textures} catalog={catalog} /><LayersPanel onChange={save} onNeedPro={() => setUpgrade(t('editor.layers.pro'))} /><Palette /></>)
                 : tab === 'pack' ? (
                   <PackPanel pack={pack} onExport={doExport} exporting={exporting} onRecolor={() => setRecoloring(true)}
-                    canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} />
+                    canUndoRecolor={!!recolorUndo} onUndoRecolor={undoRecolor} onInvAnim={() => setInvOpen(true)} />
                 )
                   : <SoundsPanel pack={pack} onNeedPro={() => setUpgrade(t('editor.sounds.pro'))} />}
             </motion.div>
@@ -657,6 +683,7 @@ export function Editor() {
       <AddTextureModal open={adding} onClose={() => setAdding(false)} catalog={catalog} inPack={inPack} onAdd={addTextures} />
       <RecolorModal open={recoloring} pack={pack} pro={user.plan === 'pro'} onClose={() => setRecoloring(false)}
         onNeedPro={() => { setRecoloring(false); setUpgrade(t('editor.recolor.pro')); }} onApply={doRecolor} />
+      <InventoryAnimModal open={invOpen} pack={pack} pro={user.plan === 'pro'} onClose={() => setInvOpen(false)} onApply={doInvApply} onRemove={doInvRemove} />
       <UpgradeModal open={upgrade !== null} reason={upgrade ?? undefined} onClose={() => setUpgrade(null)} />
       <Modal open={confirmAnimOff} onClose={() => setConfirmAnimOff(false)} title={t('editor.anim.offTitle')} width={420}>
         <p className="muted" style={{ marginTop: 0 }}>{t('editor.anim.offText', { n: Math.max(0, (animRef.current?.frames.length ?? 1) - 1) })}</p>

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X, Palette as PaletteIcon, Undo2, Crown } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Download, ImagePlus, Trash2, Wand2, Loader2, Camera, Clock3, Check, X, Palette as PaletteIcon, Undo2, Crown, Film } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { MAX_SCREENSHOTS, Pack, usePacks } from '../../lib/packs';
+import { readInvAnim } from '../../lib/invAnim';
 import { formatFor, formatLabel, useVersions, versionGroup } from '../../lib/versions';
 import { pixelsToDataURL, scaleDataURL } from '../../lib/textures';
 import { compositeLayers, useEditor } from './store';
@@ -62,10 +63,12 @@ interface PackPanelProps {
   onRecolor(): void;
   canUndoRecolor: boolean;
   onUndoRecolor(): void;
+  onInvAnim(): void;
 }
 
-export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor, onUndoRecolor }: PackPanelProps) {
+export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor, onUndoRecolor, onInvAnim }: PackPanelProps) {
   const t = useT();
+  const inv = useMemo(() => readInvAnim(pack.extra), [pack.extra]);
   const plan = useAuth((s) => s.user?.plan);
   const patch = usePacks((s) => s.patch);
   const versions = useVersions((s) => s.list);
@@ -147,6 +150,15 @@ export function PackPanel({ pack, onExport, exporting, onRecolor, canUndoRecolor
         <div className="icon-actions recolor-panel-actions">
           <button className="btn btn-ghost btn-sm" onClick={onRecolor} disabled={!n}><PaletteIcon /> {t('editor.recolor.open')}</button>
           {canUndoRecolor && <button className="btn btn-ghost btn-sm" onClick={onUndoRecolor}><Undo2 /> {t('editor.recolor.undo')}</button>}
+        </div>
+      </div>
+
+      <div className="field">
+        <span>{t('editor.invAnim.title')}</span>
+        <p className="hint">{t('editor.invAnim.hint')}</p>
+        <div className="icon-actions recolor-panel-actions">
+          <button className="btn btn-ghost btn-sm" onClick={onInvAnim}><Film /> {inv ? t('editor.invAnim.change') : t('editor.invAnim.open')}</button>
+          {inv && <span className="chip">{t('editor.invAnim.status', { n: inv.frames })}</span>}
         </div>
       </div>
 
